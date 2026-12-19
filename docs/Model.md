@@ -6,7 +6,7 @@
 
 With Room and Variation at zero, compare Q and E on the Cuban gourd. Slowing Q stretches the intervals between teeth. Raising Ridges packs more impacts into the same distance. Reversing the direction changes the attack, the way the teeth line up with the scraper and the order in which they sound. For a dry comparison, turn Scraper all the way down and listen to Body alone. Then swap the two levels.
 
-The central gesture is a single tool moving along a ridged body. The stereo plug-in sums two dry components and a stereo room. The Multi plug-in exposes all three components. Each has the same master gain and a soft output limit. Very loud signals can engage the limit at different points when stems are mixed externally.
+The central gesture is a single tool moving along a ridged body. The stereo plug-in sums two dry components and a stereo room. [Surco Multi](../README.md#surco-multi-routing) starts with One mix. By instrument separates body, scraper and Room on pairs 1–3. By mic adds B for body and scraper on pairs 4 and 5. Each has the same master gain and a soft output limit. Very loud signals can engage the limit at different points when stems are mixed externally.
 
 ## Optional Surface mode
 

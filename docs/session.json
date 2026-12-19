@@ -1,0 +1,22 @@
+{
+  "title": "Reverse across the ridges",
+  "keys": "Q R E W",
+  "phrase": "Choose Cuban Gourd. Play a long downstroke, short return, short downstroke and long return on MIDI 36, 39, 38 and 37. Hold Z (30) for a salsa groove.",
+  "stop": "Release Z to stop new strokes. Space or MIDI 35 clears the tool and room immediately.",
+  "alt": "Surco in Surface mode with the Guicharo rake and its travel path",
+  "steps": [
+    [
+      "Place the tool",
+      "Choose Surface on Cuban Gourd. CC1 first places the tip, then moves it. Compare Y settings of 64 and 96 on CC25 over the same travel."
+    ],
+    [
+      "Lean the rake",
+      "On Guicharo, move CC26 from 64 to 127. Listen as pressure shifts from five loaded tips to three. The stick on the gourd has no rake to tilt."
+    ],
+    [
+      "Separate body and friction",
+      "Use By instrument and solo pair 2. Change Pressure with CC20, then listen to the tail on pair 1. Player styles keep your direction and use one tool."
+    ]
+  ],
+  "pairs": "The body uses pair 1 and scraper friction uses pair 2. The microphone settings are shared."
+}

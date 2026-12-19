@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Surco
+Comment=Play physically modeled guiros and scrapers
+Exec=/usr/bin/surco
+Icon=audio-x-generic
+Terminal=false
+Categories=AudioVideo;Audio;Music;

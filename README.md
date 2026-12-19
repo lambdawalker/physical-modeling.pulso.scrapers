@@ -1,0 +1,71 @@
+# Surco · Pulso güiros and scrapers
+
+Drag a wooden stick along a Cuban gourd, reverse direction on a metal güira or rake the springs of a reco-reco. Surco synthesizes the impacts and friction as the tool moves. Each of the 12 profiles has a fitted resonance spectrum and a matched scraper. No samples or external player are needed.
+
+[Hear the gourd](Demos/Surco.wav) · [Compare all 12 profiles](Demos/Profiles.wav) · [Download the MIDI phrase](Demos/Surco.mid) · [Get a build](https://github.com/lambdawalker/physical-modeling.pulso.scrapers/actions/workflows/release.yml)
+
+![Surco with Cuban Gourd and its wooden scraper](Screenshots/Surco.png)
+
+## Play a first phrase
+
+Start with **Cuban** and play **Q** on beat one, **R** on beat two and **E** on the following offbeat. Repeat over beats three and four, or hold **Z**. Change to **Merengue** and hold **V**. Turn up Damping to hear the shell recede. For a different attack, change Matched to Wire brush.
+
+- Drag the ridges to play at your own speed. Reverse mid-stroke, or pause and let the sound die away. Tap either rim for a knock. Right-drag to orbit and use the wheel to zoom.
+- Switch off Motion for a still model. Switch off 3D for a [flat playable strip](Screenshots/Strip.png). Drag the piano horizontally to scroll. Drag knobs vertically and right-click a control to restore its default.
+- The six shortcuts at the top select bodies. The [instrument menu](Screenshots/Profiles.png) has all twelve. Selecting a body keeps your other settings. Matched picks a tool for the new body.
+- **Space** or MIDI **35** silences both the scrape and the room. Only one tool moves at a time. A new gesture takes over, and the shell continues to vibrate between strokes.
+
+## Keyboard and MIDI
+
+| Computer keys | MIDI notes | Gestures in order |
+|---|---|---|
+| Q W | 36–37 | Long down and up |
+| E R | 38–39 | Short down and up |
+| T Y | 40–41 | Medium down and up |
+| U I | 42–43 | Very short cuts down and up |
+| A S D | 44–46 | Knock, tip down, tip up |
+| F G H J K | 47–51 | Swish, turn, flutter, muted, held roll |
+| O P L N M | 52–56 | Brush down, brush up, swell, flip, long turn |
+| Z X C V B | 30–34 | Hold for salsa, cha cha, bolero, merengue or cumbia |
+| Drag | 60 | Hold this note and automate Scrape position |
+| | 73–74 | General MIDI short and long güiro |
+
+One-shots complete after note-off. Release a loop key to finish the current stroke. Roll rate sets the subdivision of K. The five grooves are original one-bar phrases in 4/4. They start on the incoming note and follow tempo changes. Auto uses host BPM or 120 BPM in the app. Turn Tempo up to override it.
+
+**CC1** moves the scraper directly. The first value places it silently. Subsequent changes play along the surface. **CC20** controls pressure, **CC21** speed, **CC22** damping and **CC23** length. Pressure and damping move during a stroke. Speed and length set the next stroke. Move the corresponding control to resume automation, or send CC121 to reset controller overrides. CC120 and CC123 stop all sound.
+
+## Listen across materials
+
+![Steel güira and multi-tine scraper](Screenshots/Merengue.png)
+
+[Profiles.wav](Demos/Profiles.wav) plays the same two-second phrase through each profile with room and gesture variation off. Each entry starts at the indicated second.
+
+| Start | Profile | Start | Profile | Start | Profile |
+|---:|---|---:|---|---:|---|
+| 0 | Cuban Gourd | 8 | Multi Fine | 16 | Reco Three |
+| 2 | [Guicharo](Screenshots/Boricua.png) | 10 | [Super Resin](Screenshots/Resin.png) | 18 | [Reco Four](Screenshots/Reco.png) |
+| 4 | Merengue Pro | 12 | Turbo Resin | 20 | Guacharaca |
+| 6 | Merengue Mid | 14 | [Wood Fish](Screenshots/Fish.png) | 22 | Multi Ribs |
+
+## Install
+
+Open a successful [Actions run](https://github.com/lambdawalker/physical-modeling.pulso.scrapers/actions/workflows/release.yml) and sign in to download its artifacts. The **surco-packages** archive contains the Linux and Windows installers, Linux VST3 ZIP and portable desktop apps. **surco-macos-installer** contains the Mac disk image with both universal plug-ins and the app. The installers let you choose your VST3 folder. A version tag creates a [GitHub release](https://github.com/lambdawalker/physical-modeling.pulso.scrapers/releases). The Mac binaries use ad hoc signing.
+
+On Linux, extract the two bundles from the VST3 ZIP into `~/.vst3` or use the Debian package. Extract the portable tarball as a unit and run `Surco/Surco`. In your DAW, load **Surco** on an instrument track for stereo. **Surco Multi** has three separate stereo buses. Route Body 1–2, Scraper 3–4 and Room 5–6 to the mixer to hear the full instrument.
+
+## Build and verify
+
+Clone recursively. The [Common](https://github.com/lambdawalker/physical-modeling.pulso.common) and [Art](https://github.com/lambdawalker/physical-modeling.pulso.art) libraries are pinned in the repository. On Linux use a C++20 compiler, GNU Make, pkg-config, Cairo, X11 and SDL2 development packages.
+
+```sh
+git submodule update --init --recursive
+make -C Source -j2 vst3
+make -C Source -j2 MULTI=1 vst3
+Source/standalone/build.sh linux
+scripts/test.sh
+python3 scripts/check-vst3.py bin
+```
+
+The [workflow](.github/workflows/release.yml) runs the full packaging build. The optional host test uses Python with NumPy, mido and pedalboard. Run `python3 Source/tests/host.py bin/Surco.vst3 --demo` to render the gourd and `python3 Demos/compare.py bin/Surco.vst3` for all profiles.
+
+[Reference measurements](docs/Measurements.md) · [MIT license](LICENSE)

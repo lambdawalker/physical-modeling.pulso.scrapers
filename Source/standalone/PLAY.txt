@@ -1,0 +1,28 @@
+Surco 1.0.0   •   Pulso güiros and scrapers
+
+Drag along the ridges or play Q R E on the Cuban gourd. Try the metal
+güira with V held down. Click the instrument name for all 12 profiles.
+The matched scraper follows the instrument. Choose a different tool on
+the right. The six buttons on top change only the body profile.
+
+                Computer keys                     MIDI notes
+Long, short, mid, cut (down / up)
+                Q W    E R    T Y    U I           36–43
+Knock, tip down / up, swish, turn, flutter, muted, roll
+                A      S D    F      G     H J K   44–51
+Brush down / up, swell, flip, long turn
+                O P   L   N   M                    52–56
+Salsa, cha cha, bolero, merengue, cumbia
+                Z X C V B                          30–34
+
+Hold K or a groove key to repeat. Tempo Auto follows the host, with
+120 BPM as the fallback. Space or MIDI 35 stops the tool and room.
+Right-drag to rotate. Wheel to zoom. Click the rim for a knock.
+Turn 3D off to play the flat strip. Drag the piano to scroll. Drag
+knobs vertically. Right-click a control to reset it.
+
+In a host, CC1 moves the scraper. Also try holding MIDI 60 and writing
+Scrape position automation. CC20 pressure, CC21 speed, CC22 damping,
+CC23 length, CC121 returns to panel control. GM 73 short, 74 long.
+Surco mixes to stereo. Surco Multi has separate stereo outputs for
+Body (1–2), Scraper (3–4) and Room (5–6).

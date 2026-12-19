@@ -1,0 +1,86 @@
+// SPDX-License-Identifier: MIT
+#pragma once
+#include "Profiles.hpp"
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+
+namespace surco {
+constexpr int maxSlots=2, first=36, stop=35, phrase=30, manual=60;
+constexpr const char* parts[]={"Body","Scraper"};
+enum Stroke { Down, Up, ShortD, ShortU, MidD, MidU, ChipD, ChipU,
+              Knock, TipD, TipU, Swish, Turn, Tremolo, Muted, Roll,
+              BrushD, BrushU, Swell, ShortTurn, LongTurn, strokes };
+constexpr const char* strokeNames[]={
+    "Down","Up","Short D","Short U","Mid D","Mid U","Cut D","Cut U",
+    "Knock","Tip D","Tip U","Swish","Turn","Flutter","Muted","Roll",
+    "Brush D","Brush U","Swell","Flip","Long turn"
+};
+constexpr const char* grooves[]={"Salsa","Cha cha","Bolero","Merengue","Cumbia"};
+constexpr char keys[]="qwertyuiasdfghjkoplnmzxcvb";
+constexpr int pads=strokes+int(std::size(grooves));
+constexpr int manualPad=pads;
+constexpr int noteFor(int n) {return n<strokes?first+n:phrase+n-strokes;}
+constexpr int action(int key) {
+    if(key==73) return ShortD; // GM
+    if(key==74) return Down;
+    if(key>=phrase && key<stop) return strokes+key-phrase;
+    return key>=first && key<first+strokes ? key-first : -1;
+}
+constexpr bool isRoll(int n) {return n==first+Roll || (n>=phrase && n<stop) || n==manual;}
+constexpr const char* padName(int i) {return i<strokes?strokeNames[i]:grooves[i-strokes];}
+enum ParameterId {
+    Pitch, Ridges, Grip, Center, Pressure, Speed, Travel, Angle,
+    Body, Rasp, Pan, Variation, Division, Tempo, Room, Master,
+    Model, Tool, Position, count, Gesture=count, Motion, total
+};
+constexpr const char* tools[]={"Matched","Wood stick","Steel comb","Wire brush","Nylon pick"};
+constexpr const char* divisions[]={"1/8","1/8 T","1/16","1/16 T","1/32"};
+constexpr int stepsPerBeat[]={2,3,4,6,8};
+struct Spec {
+    const char *name, *symbol, *unit;
+    float lo, hi, initial;
+};
+constexpr float lastProfile=std::size(profiles)-1;
+constexpr Spec specs[]={
+    {"Pitch","pitch","st",-7,7,0}, {"Ridges","ridges","%",50,160,100},
+    {"Damping","grip","%",0,100,0}, {"Center","center","%",0,100,50},
+    {"Pressure","pressure","%",0,100,50}, {"Speed","speed","%",25,250,100},
+    {"Length","travel","%",15,120,100}, {"Angle","angle","deg",5,85,45},
+    {"Body","body","%",0,150,100}, {"Scraper","rasp","%",0,150,100},
+    {"Pan","pan","%",-100,100,0}, {"Variation","variation","%",0,100,38},
+    {"Roll rate","division","",0,4,2}, {"Tempo","tempo","bpm",39,240,39},
+    {"Room","room","%",0,100,10}, {"Output","output","dB",-36,6,-3},
+    {"Profile","model","",0,lastProfile,0}, {"Scraper type","tool","",0,4,0},
+    {"Scrape position","position","%",0,100,50},
+    {"Gesture","gesture","",0,16777215,0}, {"Movement","movement","",0,16777215,0}
+};
+static_assert(std::size(specs)==total && std::size(strokeNames)==strokes && sizeof(keys)==pads+1);
+using Patch=std::array<float,count>;
+constexpr Patch defaults=[] {
+    Patch p{};
+    for(int i=0;i<count;++i) p[i]=specs[i].initial;
+    return p;
+}();
+struct Kit { const char* name; int model; };
+constexpr Kit kits[]={
+    {"Cuban",0},{"Boricua",1},{"Merengue",2},{"Resin",5},{"Fish",7},{"Reco",9}
+};
+constexpr bool discrete(unsigned i){return i==Division || i==Model || i==Tool;}
+constexpr const char* option(int i,int n) {
+    return i==Division?divisions[n]:i==Tool?tools[n]:profiles[n].name;
+}
+constexpr int ridges(const Patch& p) {
+    return int(profiles[int(p[Model])].grooves*p[Ridges]*.01f+.5f);
+}
+constexpr int prongs(const Patch& p) {
+    constexpr int teeth[]={0,1,7,10,1};
+    return p[Tool]==0 ? profiles[int(p[Model])].tines : teeth[int(p[Tool])];
+}
+inline float clean(unsigned i,float v) {
+    const auto& s=specs[i];
+    v=std::isfinite(v)?std::clamp(v,s.lo,s.hi):s.initial;
+    return discrete(i) || i==Tempo?std::round(v):v;
+}
+struct Event { uint32_t frame, size; uint8_t data[3]; };
+} // namespace surco

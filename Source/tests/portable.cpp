@@ -7,6 +7,24 @@
 using namespace surco;
 int main(int argc,char** argv) {
     Portable output;
+    {
+        Panel editor;
+        auto write=[&](int i,float v){editor.feedback(i,v);};
+        editor.feedback(Surface,1);
+        editor.keyEditor.choose(36,0);
+        auto book=editor.book();
+        editor.keyEditor.assign(book,{0,0},write);
+        Draw(output,editor,{1120,800});
+        auto& guide=editor.keyEditor.guide;
+        assert(guide.visible&&guide.part==0);
+        int x=guide.anchorX,y=guide.anchorY;
+        assert(editor.down(x,y,false,write)<0);
+        editor.move(x+16,y,write);
+        assert(editor.up(x+16,y)<0&&editor.keyEditor.open());
+        assert(book.read(book.route(36))[pm::play::X]>64);
+        Draw(output,editor,{1344,960});
+        assert(guide.visible&&std::abs(guide.anchorX-x-16)<3);
+    }
     Panel p;
     auto write=[&](int i,float v){ p.feedback(i,v); };
     auto down=[&](Rect r){return p.down(r.cx(),r.cy(),false,write);};

@@ -63,6 +63,7 @@ class Scene {
         dirty=false;
     }
 public:
+    const art::Mesh& body()const{return mesh;}
     void update(const art::Pose& pose) {
         mesh.build(pose);
         dirty=true;

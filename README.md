@@ -151,7 +151,7 @@ To compare profiles without a DAW, run `python3 Demos/listen.py` from the reposi
 
 ## Install
 
-[Download Surco 1.1.0](https://github.com/lambdawalker/physical-modeling.pulso.scrapers/releases/tag/v1.1.0) for Linux, Windows or macOS. The release includes `SHA256SUMS` for package verification.
+[Download Surco](https://github.com/lambdawalker/physical-modeling.pulso.scrapers/releases/latest) for Linux, Windows or macOS. The release includes `SHA256SUMS` for package verification.
 
 Choose the Debian package or Linux VST3 ZIP, the Windows x64 setup program or the universal Mac disk image. The installers let you choose your VST3 folder. The Mac binaries use ad hoc signing.
 
@@ -180,4 +180,4 @@ Open **Model + I/O** next to **Mic + FX**. Friction, lift and grip control the s
 
 **Surco Multi** starts on **One mix**. Only the first stereo pair sounds. In Outputs, click the route to switch to **By instrument** for the existing part pairs and Room on pair 3, or **By mic** to add the B capsules on pairs 4–5. The Multi build exposes 5 pairs. Enable the corresponding returns in your DAW and try the Live stage preset to activate both pickups. Use By instrument when reopening a project that used the previous split layout.
 
-See the [model controls, supported features and WAV import guide](https://github.com/lambdawalker/physical-modeling.pulso.common/blob/d36d014012ea8f4ba8f925c6e9da863bcc27d4d4/docs/Modeling.md).
+See the [model controls, supported features and WAV import guide](https://github.com/lambdawalker/physical-modeling.pulso.common/blob/0aca614f80cff1e8d0ef3df60930ab6a4f71e07e/docs/Modeling.md).

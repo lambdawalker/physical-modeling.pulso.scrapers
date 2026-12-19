@@ -2,6 +2,10 @@ Unicode true
 !include "MUI2.nsh"
 !include "x64.nsh"
 !include "FileFunc.nsh"
+!include "WordFunc.nsh"
+Var OldVersion
+Var OldSuffix
+Var RemovePrevious
 Var VSTDir
 Var OldVSTDir
 Name "Surco"
@@ -35,6 +39,13 @@ Function .onInit
     Abort
   ${EndIf}
   ReadRegStr $OldVSTDir HKCU "${UninstallKey}" "VST3Dir"
+  StrCpy $RemovePrevious "0"
+  ReadRegStr $OldVersion HKCU "${UninstallKey}" "DisplayVersion"
+  ReadRegStr $0 HKCU "${UninstallKey}" "VersionedVST3"
+  StrCpy $OldSuffix ""
+  ${If} $0 == "1"
+    StrCpy $OldSuffix "-$OldVersion"
+  ${EndIf}
   StrCpy $VSTDir "$OldVSTDir"
   ${If} $VSTDir == ""
     StrCpy $VSTDir "$LOCALAPPDATA\Programs\Common\VST3"
@@ -43,6 +54,11 @@ Function .onInit
   ${GetOptions} $0 "/VST3DIR=" $1
   ${IfNot} ${Errors}
     StrCpy $VSTDir "$1"
+  ${EndIf}
+  ClearErrors
+  ${GetOptions} $0 "/REMOVEPREVIOUS" $1
+  ${IfNot} ${Errors}
+    StrCpy $RemovePrevious "1"
   ${EndIf}
   ClearErrors
 FunctionEnd
@@ -70,22 +86,36 @@ FunctionEnd
 
 Section "Install"
   Call CheckVSTDir
-  SetOutPath "$VSTDir\Surco.vst3\Contents\x86_64-win"
-  File "..\bin\windows\Surco.vst3\Contents\x86_64-win\Surco.vst3"
-  SetOutPath "$VSTDir\SurcoMulti.vst3\Contents\x86_64-win"
-  File "..\bin\windows\SurcoMulti.vst3\Contents\x86_64-win\SurcoMulti.vst3"
-  ${If} $OldVSTDir != ""
-  ${AndIf} $OldVSTDir != $VSTDir
-    !insertmacro RemovePlugin "$OldVSTDir" Surco
-    !insertmacro RemovePlugin "$OldVSTDir" SurcoMulti
+  ${If} $OldVersion != ""
+  ${AndIf} $OldVSTDir != ""
+    ${VersionCompare} "$OldVersion" "${VERSION}" $2
+    ${If} $2 == 2
+      IfSilent +3
+      MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 "Remove the previous Surco $OldVersion VST3 pair after updating? Existing projects may need it. Choose No to keep both versions." IDNO +2
+      StrCpy $RemovePrevious "1"
+    ${Else}
+      StrCpy $RemovePrevious "0"
+    ${EndIf}
+  ${Else}
+    StrCpy $RemovePrevious "0"
   ${EndIf}
-  WriteRegStr HKCU "${UninstallKey}" "VST3Dir" "$VSTDir"
+  ClearErrors
+  SetOutPath "$VSTDir\Surco-${VERSION}.vst3\Contents\x86_64-win"
+  File "..\bin\windows\Surco-${VERSION}.vst3\Contents\x86_64-win\Surco-${VERSION}.vst3"
+  SetOutPath "$VSTDir\SurcoMulti-${VERSION}.vst3\Contents\x86_64-win"
+  File "..\bin\windows\SurcoMulti-${VERSION}.vst3\Contents\x86_64-win\SurcoMulti-${VERSION}.vst3"
   SetShellVarContext current
   SetOutPath "$INSTDIR"
   File "..\Source\standalone\out\Surco.exe"
   File "${SDL_DLL}"
   File "..\Source\standalone\out\Surco.app\Contents\Resources\Notices.txt"
   File "..\Source\standalone\PLAY.txt"
+  ${If} ${Errors}
+    SetErrorLevel 1
+    Abort
+  ${EndIf}
+  WriteRegStr HKCU "${UninstallKey}" "VST3Dir" "$VSTDir"
+  WriteRegStr HKCU "${UninstallKey}" "VersionedVST3" "1"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   CreateShortcut "$SMPROGRAMS\Surco.lnk" "$INSTDIR\Surco.exe"
   WriteRegStr HKCU "${UninstallKey}" "DisplayName" "Surco Scrapers"
@@ -94,12 +124,21 @@ Section "Install"
   WriteRegStr HKCU "${UninstallKey}" "UninstallString" '$\"$INSTDIR\Uninstall.exe$\"'
   WriteRegDWORD HKCU "${UninstallKey}" "NoModify" 1
   WriteRegDWORD HKCU "${UninstallKey}" "NoRepair" 1
+  ${If} $OldVersion == "${VERSION}"
+  ${AndIf} $OldVSTDir != "$VSTDir"
+  ${AndIf} $OldVSTDir != ""
+    StrCpy $RemovePrevious "1"
+  ${EndIf}
+  ${If} $RemovePrevious == "1"
+    !insertmacro RemovePlugin "$OldVSTDir" "Surco$OldSuffix"
+    !insertmacro RemovePlugin "$OldVSTDir" "SurcoMulti$OldSuffix"
+  ${EndIf}
 SectionEnd
 Section "Uninstall"
   ReadRegStr $VSTDir HKCU "${UninstallKey}" "VST3Dir"
   ${If} $VSTDir != ""
-    !insertmacro RemovePlugin "$VSTDir" Surco
-    !insertmacro RemovePlugin "$VSTDir" SurcoMulti
+    !insertmacro RemovePlugin "$VSTDir" "Surco-${VERSION}"
+    !insertmacro RemovePlugin "$VSTDir" "SurcoMulti-${VERSION}"
   ${EndIf}
   SetShellVarContext current
   Delete "$SMPROGRAMS\Surco.lnk"

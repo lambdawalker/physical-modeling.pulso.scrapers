@@ -1,5 +1,7 @@
 # Surco · Pulso güiros and scrapers
 
+**Download Surco** · [Windows x64 (.exe)](https://lambdawalker.github.io/physical-modeling.pulso/download/Surco/windows/) · [macOS universal (.dmg)](https://lambdawalker.github.io/physical-modeling.pulso/download/Surco/macos/) · [Debian / Ubuntu amd64 (.deb)](https://lambdawalker.github.io/physical-modeling.pulso/download/Surco/linux/)
+
 [Open the Surco guide](https://lambdawalker.github.io/physical-modeling.pulso.scrapers/) · [All Pulso instruments](https://lambdawalker.github.io/physical-modeling.pulso/)
 
 Drag a wooden stick along a Cuban gourd, reverse direction on a metal güira or rake the springs of a reco-reco. Surco synthesizes the impacts and friction as the tool moves. Each of the 12 profiles has a fitted resonance spectrum and a matched scraper. No samples or external player are needed.
@@ -155,7 +157,9 @@ To compare profiles without a DAW, run `uv run Demos/listen.py` from the reposit
 
 ## Install
 
-[Download Surco](https://github.com/lambdawalker/physical-modeling.pulso.scrapers/releases/latest) for Linux, Windows or macOS. The release includes `SHA256SUMS` for package verification.
+Starting with **1.3.0**, each release has its own VST3 ID and filename. After a rescan, select **Surco 1.3.0** or **Surco Multi 1.3.0** in your DAW. Keep the previous pair during setup so projects can reopen the plug-ins they used. Choose removal only if you no longer need that pair. Older releases share the original IDs, so keep one unversioned pair for those projects. The standalone app updates in place.
+
+See [all Surco releases](https://github.com/lambdawalker/physical-modeling.pulso.scrapers/releases) for older versions and portable packages. The release includes `SHA256SUMS` for package verification.
 
 Choose the Debian package or Linux VST3 ZIP, the Windows x64 setup program or the universal Mac disk image. The installers let you choose your VST3 folder. The Mac binaries use ad hoc signing.
 
@@ -176,7 +180,7 @@ scripts/test.sh
 uv run scripts/check-vst3.py bin
 ```
 
-The [workflow](.github/workflows/release.yml) runs the full packaging build. The optional host test uses uv to load NumPy, mido and Pedalboard. Run `uv run Source/tests/host.py bin/Surco.vst3 --demo` to render the gourd and `uv run Demos/compare.py bin/Surco.vst3` for all profiles.
+The [workflow](.github/workflows/release.yml) runs the full packaging build. The optional host test uses uv to load NumPy, mido and Pedalboard. Run `uv run Source/tests/host.py bin/Surco-1.3.0.vst3 --demo` to render the gourd and `uv run Demos/compare.py bin/Surco-1.3.0.vst3` for all profiles.
 
 [Physical model and references](docs/Model.md) · [Reference measurements](docs/Measurements.md) · [Verification](docs/Verification.md) · [MIT license](LICENSE)
 

@@ -37,7 +37,7 @@ struct Audio {
     }
     static void callback(void* ptr, Uint8* data, int size) {
         auto& a=*static_cast<Audio*>(ptr);
-        for(int i=0;i<total;++i) if(isInput(i) || isMap(i)) a.engine.set(i,a.controls[i].load());
+        for(int i=0;i<total;++i) if(isInput(i) || isMap(i) || i>=depthStart) a.engine.set(i,a.controls[i].load());
         unsigned start=a.read.load(),end=a.write.load(),n=end-start;
         Event events[capacity];
         for (unsigned i=0; i<n; ++i) events[i]=a.queue[(start+i)%capacity];

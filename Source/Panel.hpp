@@ -21,16 +21,18 @@ constexpr Rect pad(int n) {
     return {16+(n-16)*109,596,104,34};
 }
 constexpr Rect surfaceCell(int i) {return {30+(i==Lean?304:0),437,294,61};}
-constexpr Dial control(int i) {
-    if(i==Lateral || i==Lean) {
+constexpr Dial control(int i,bool depth=false){
+    int cell=i;
+    if(i==Lateral||i==Lean){
         auto r=surfaceCell(i);
-        return {{r.x+232,r.cy()-23,46,46},{r.x+129,r.y+30,85,24},{r.x+139,r.y+6,65,22}};
+        return {{r.x+128,r.cy()-23,46,46},{r.x+174+(depth?60:0),r.y+30,59,24},
+                {r.x+178+(depth?56:0),r.y+6,54,22},depth?2:1};
     }
-    int x=716+110*(i%4), y=77+(i/4)*108;
-    return {{x-22,y+39,44,44},{x-45,y+83,90,21},{x-31,y+19,62,19}};
+    int x=716+110*(cell%4);
+    int y=77+(cell/4)*108;
+    if(depthId(i)>=0)return pm::ui::concentric(x,y+61,108,depth);
+    return {{x-22,y+39,44,44},{x-44,y+83,88,21},{x-31,y+19,62,19}};
 }
-constexpr Rect variationSwitch=pm::ui::toggleAt((control(Pan).knob.cx()+control(Variation).knob.cx())/2,
-                                                control(Variation).knob.cy());
 constexpr Rect profileBox(int d){return {30+304*d,125,294,34};}
 constexpr Rect menuItem(int i){return {34+(i/6)*532,135+(i%6)*59,520,51};}
 constexpr int order[]={0,10,1,3,2,4,11,9,8,5,6,7};
@@ -50,7 +52,6 @@ class Panel: public pm::ui::PairPiano {
     bool held[128]{};
     int initialY=0, initialX=0;
     pm::ui::Turn turn;
-    float recall=defaults[Variation];
     int padRoll=-1;
     Clock::time_point pianoStart{};
     float startYaw=0,startPitch=0;
@@ -59,9 +60,17 @@ class Panel: public pm::ui::PairPiano {
 public:
     Scene scene;
     Patch values=defaults;
+    int quick(int j) const{
+        const int controls[]={Center,visible(Lateral)?Lateral:Speed,Pressure};
+        return controls[j-1];
+    }
+    float depths[total]{};
+    int depthCC(int id)const{
+        return Depths::depth(id)?int(depths[Depths::map(id)])-1:controller(routes,id);
+    }
     Routes routes{};
     pm::ui::Entry input;
-    float get(int i)const{return isMap(i)?float(routes[mappedControl(i)]):values[i];}
+    float get(int i)const{return i>=depthStart?depths[i]:isMap(i)?float(routes[mappedControl(i)]):values[i];}
     bool visible(int i) const {return i<=lastAssignable(values);}
     template<class Write>void type(unsigned key,Write write){
         dirty=true;
@@ -86,8 +95,9 @@ public:
             }
         }
         input.key(key,[&](int i,float v){write(i,clean(i,v));},[&](int i,int cc){
+            Depths::clear(depths,cc,write);
             if(cc>=0)for(int j:assignable)if(j!=i&&routes[j]==cc+1)write(mapId(j),0);
-            write(mapId(i),cc+1);
+            write(Depths::depth(i)?Depths::map(i):mapId(i),cc+1);
         });
     }
     int chosen=Down;
@@ -154,6 +164,7 @@ public:
     void feedback(unsigned i,float v) {
         if (i>=total) return;
         v=clean(i,v);
+        if(i>=depthStart){depths[i]=v;dirty=true;return;}
         if(isMap(i)) {
             int target=mappedControl(i);
             if(routes[target]==int(v))return;
@@ -222,6 +233,9 @@ public:
                 pose.pitch=std::clamp(startPitch+.006f*(y-initialY),-.81f,1.06f);
                 rebuild();
             }
+        } else if (drag==-2) {
+            chosen=int(std::lround(turn.value(y,0,pads-1)));
+            dirty=true;
         } else if (drag>=0) {
             if(drag==Position) {
                 if(!pose.surface) write(Position,position(x));
@@ -234,6 +248,7 @@ public:
                 }
                 return;
             }
+            if(Depths::depth(drag)){write(drag,turn.value(y,0,100));return;}
             auto s=specs[drag];
             write(drag,turn.value(y,s.lo,s.hi));
         } else if(movePiano(x)) {
@@ -302,13 +317,30 @@ public:
             write(Model,float(kits[i].model));
             return -1;
         }
-        if(variationSwitch.contains(x,y)) {
-            if(values[Variation]>0){recall=values[Variation];write(Variation,0);}
-            else write(Variation,recall);
+        if(gestureDial().contains(x,y)){
+            if(right)chosen=0;
+            else{drag=-2;turn={y,float(chosen)};}
             return -1;
+        }
+        for(int j=1;j<4;++j){
+            int i=quick(j),var=depthId(i);
+            if(var<0)continue;
+            if(playPress(x,y,right,input,turn,drag,j,i,get(i),defaults[i],units(i),var,get(var),write))return -1;
         }
         for(int i:assignable) {
             if(!visible(i)) continue;
+
+            int var=depthId(i);
+            if(var>=0){
+                auto outer=control(i,true);
+                if(outer.contains(x,y)){
+                    if(!outer.start(input,var,x,y,{"%"})){
+                        if(right)write(var,0);
+                        else {drag=var;turn={y,get(var)};}
+                    }
+                    return -1;
+                }
+            }
             auto r=control(i);
             if(!r.contains(x,y))continue;
             if(r.start(input,i,x,y,units(i)))return -1;
@@ -317,7 +349,7 @@ public:
             turn={y,values[i]};
             return -1;
         }
-        for(int i=0;i<2;++i) if(pm::ui::Piano::step(i).contains(x,y)) {
+        for(int i=0;i<2;++i) if(pm::ui::dockArrow(i).contains(x,y)) {
             chosen=(chosen+(i?1:pads-1))%pads;
             return -1;
         }
@@ -325,7 +357,7 @@ public:
             pianoStart=Clock::now();
             return -1;
         }
-        int n=pm::ui::Piano::fire.contains(x,y)?chosen:surface(x,y);
+        int n=pm::ui::dockName.contains(x,y)?chosen:surface(x,y);
         if (n<0) return -1;
         int key=noteFor(n);
         if(isRoll(key)) padRoll=key;

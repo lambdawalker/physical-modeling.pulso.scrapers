@@ -8,6 +8,10 @@
 namespace surco {
 using Buses=pm::audio::Outputs<maxSlots>;
 class Engine {
+    pm::dsp::LiveDepths<Depths> depths;
+    pm::dsp::Offsets<Depths,Lean+1> offset[1];
+    double live(int d,int field)const{return offset[d].read(field,current[field],specs);}
+
     Scrape voice;
     pm::dsp::Room room;
     std::array<double,Lean+1> current{};
@@ -21,11 +25,12 @@ class Engine {
     double hostBpm=120, tuning=0, contactAngle=45;
     void configure() {voice.configure(target,tuning,contactAngle);}
     void updateContact() {
-        tuning=current[Pitch];
-        contactAngle=current[Angle];
+        tuning=live(0,Pitch);
+        contactAngle=live(0,Angle);
         configure();
     }
     void resetSound() {
+        for(int d=0;d<1;++d)offset[d].reset(d);
         key=heldStroke=-1;
         voice.reset(rate);
         gesture=movement=contactInfo=0;
@@ -37,7 +42,10 @@ class Engine {
         gesture=float(((++serial&255)<<10)|(src<<5)|n);
     }
     void excite(int n,int pad,double v,double seconds=4) {
-        voice.start(n,v,target,seconds);
+        offset[0].begin(target,specs,depths.active);
+        auto hit=target;
+        for(int i:{Center,Speed,Travel})hit[i]=float(offset[0].read(i,target[i],specs));
+        voice.start(n,v,hit,seconds);
         report(n,pad);
     }
     void pattern() {
@@ -80,6 +88,7 @@ class Engine {
         int status=data[0]&240,ch=data[0]&15,k=data[1],value=data[2];
         if(k>127 || value>127) return;
         if(status==0xb0) {
+            if(depths.control(k,value))return;
             if(k==120 || k==123) {resetSound();return;}
             if(k==121) {
                 overrides.fill(0);gatedChannels=0;
@@ -101,7 +110,7 @@ class Engine {
             if(k==1) {
                 double pos=value/127.;
                 if(key!=-2 || ch!=channel) {
-                    heldStroke=-1; key=-2; channel=ch; voice.touch(pos,.85); report(Down,manualPad);
+                    heldStroke=-1; key=-2; channel=ch; offset[0].begin(target,specs,depths.active);voice.touch(pos,.85); report(Down,manualPad);
                 } else voice.slide(pos);
             }
             if(k==121) {updateOverrides();configure();}
@@ -119,7 +128,7 @@ class Engine {
         channel=ch;
         key=heldStroke=-1;
         if(k==manual) {
-            voice.touch(patch[Position]*.01,velocity);key=k;report(Down,manualPad);
+            offset[0].begin(target,specs,depths.active);voice.touch(patch[Position]*.01,velocity);key=k;report(Down,manualPad);
         } else if(isRoll(k)) {
             key=k;cursor=0;next=0;
             interval=beat/(n==Roll?stepsPerBeat[int(target[Division])]:4);
@@ -135,12 +144,14 @@ class Engine {
 public:
     Patch patch=defaults;
     float get(unsigned i) const {
+        if(i>=depthStart)return i<total?depths.patch[i]:0;
         if(i>=total) return 0;
         if(isMap(i)) return routes[mappedControl(i)];
         if(i==ContactInfo) return contactInfo;
         return isInput(i)?patch[i]:i==Gesture?gesture:movement;
     }
     void set(unsigned i,float value) {
+        if(i>=depthStart){depths.set(i,value);return;}
         if(isMap(i)) {
             int code=int(clean(i,value));
             if(routes[mappedControl(i)]!=code) {
@@ -171,7 +182,7 @@ public:
             }
         }
     }
-    void activate() {rate=0;}
+    void activate() {depths.reset();rate=0;}
     void endRolls() {
         if(heldStroke>=0) voice.releaseTool();
         key=heldStroke=-1;
@@ -217,15 +228,15 @@ public:
                     double delta=target[j]-current[j];
                     current[j]=std::abs(delta)<.0001?target[j]:current[j]+smooth*delta;
                 }
-                voice.orient(current[Lateral]*.01,current[Lean]*.01);
+                voice.orient(live(0,Lateral)*.01,live(0,Lean)*.01);
             }
             if((clock++&31)==0) updateContact();
             double dry[2];
-            voice.tick(current[Pressure]*.01,(current[Angle]-5)/80,current[Grip]*.01,dry[0],dry[1]);
-            double pan=current[Pan]*.01;
+            voice.tick(live(0,Pressure)*.01,(live(0,Angle)-5)/80,live(0,Grip)*.01,dry[0],dry[1]);
+            double pan=live(0,Pan)*.01;
             double l=0,r=0,send=0;
             for(int d=0;d<2;++d) {
-                double x=dry[d]*current[Body+d]*.019;
+                double x=dry[d]*live(0,Body+d)*.019;
                 double a=x*std::sqrt(.5-.5*pan),b=x*std::sqrt(.5+.5*pan);
                 send+=x;
                 if(multi) {
@@ -239,8 +250,8 @@ public:
             pair.left[i]=limit((l+wl)*current[Master]);
             pair.right[i]=limit((r+wr)*current[Master]);
         }
-        contactInfo=surfaceEnabled(target)?float(packSurface(current[Lateral]*.01,
-            prongs(target)>1?current[Lean]*.01:0)):0;
+        contactInfo=surfaceEnabled(target)?float(packSurface(live(0,Lateral)*.01,
+            prongs(target)>1?live(0,Lean)*.01:0)):0;
         movement=float(unsigned(voice.position()*4095+.5)|(unsigned(voice.contact()*255+.5)<<12));
     }
 };

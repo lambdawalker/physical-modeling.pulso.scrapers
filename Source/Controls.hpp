@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #pragma once
+#include <pm/dsp/performance.hpp>
 #include "Profiles.hpp"
 #include <algorithm>
 #include <cmath>
@@ -34,8 +35,12 @@ enum ParameterId {
     Body, Rasp, Pan, Variation, Division, Tempo, Room, Master,
     Model, Tool, Position, count, Gesture=count, Motion, mapStart,
     // All existing host IDs, including the hidden assignments, are fixed.
-    Surface=mapStart+Model, Lateral, Lean, ContactInfo, lateralMap, leanMap, total
+    Surface=mapStart+Model, Lateral, Lean, ContactInfo, lateralMap, leanMap, depthStart
 };
+using Depths=pm::dsp::DepthBank<depthStart,1,Pitch,Grip,Center,Pressure,Speed,Travel,Angle,Body,Rasp,Pan,Lateral,Lean>;
+constexpr int total=Depths::end;
+constexpr int depthId(int i){return Depths::id(i);}
+
 constexpr const char* tools[]={"Matched","Wood stick","Steel comb","Wire brush","Nylon pick"};
 constexpr const char* divisions[]={"1/8","1/8 T","1/16","1/16 T","1/32"};
 constexpr int stepsPerBeat[]={2,3,4,6,8};
@@ -50,7 +55,7 @@ constexpr Spec originalSpecs[]={
     {"Pressure","pressure","%",0,100,50}, {"Speed","speed","%",25,250,100},
     {"Length","travel","%",15,120,100}, {"Angle","angle","deg",5,85,45},
     {"Body","body","%",0,150,100}, {"Scraper","rasp","%",0,150,100},
-    {"Pan","pan","%",-100,100,0}, {"Variation","variation","%",0,100,38},
+    {"Pan","pan","%",-100,100,0}, {"Humanize","variation","%",0,100,38},
     {"Roll rate","division","",0,4,2}, {"Tempo","tempo","bpm",39,240,39},
     {"Room","room","%",0,100,10}, {"Output","output","dB",-36,6,-3},
     {"Profile","model","",0,lastProfile,0}, {"Scraper type","tool","",0,4,0},
@@ -127,6 +132,7 @@ constexpr int lastAssignable(const Patch& p) {
     return prongs(p)>1?Lean:Lateral;
 }
 inline float clean(unsigned i,float v) {
+    if(i>=depthStart)return Depths::clean(i,v);
     if(i>=total) return 0;
     if(isMap(i)) return std::isfinite(v)?std::clamp(std::round(v),0.f,120.f):0;
     const auto& s=specs[i];

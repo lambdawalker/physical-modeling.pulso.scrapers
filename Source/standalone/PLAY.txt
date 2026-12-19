@@ -1,5 +1,17 @@
 Surco 1.0.0   •   Pulso güiros and scrapers
 
+Use Gesture, X, Speed and Pressure to the left of the piano. X controls
+the center of the stroke. In Surface mode Y takes the place of Speed.
+Click the gesture name to audition. Humanize retains the coupled path,
+timing and force differences of earlier presets. Set it to zero to hear
+individual rings in isolation.
+
+Drag the amber center up or down to change a value. Drag the teal outer
+ring to change its variation, or click either number to type. At 0% the
+ring is off. A depth of 25% on a 0–100 control allows 60 to range from 35
+to 85. The engine picks a new value for each strike or movement and leaves
+the knob at its base setting.
+
 Drag along the ridges or play Q R E on the Cuban gourd. Try the metal
 güira with V held down. Click the instrument name for all 12 profiles.
 The matched scraper follows the instrument. Choose a different tool on
@@ -13,7 +25,7 @@ Classic is the default. Other bodies keep their original response.
 
 In Surface mode CC25 steers Y and CC26 controls wrist lean on rakes.
 64 centers each. The white dots follow the performed values. Try the
-same MIDI on the two profiles with Variation off. CC1 still drives X.
+same MIDI on the two profiles with Humanize and all rings at zero. CC1 still drives X.
 
                 Computer keys                     MIDI notes
 Long, short, mid, cut (down / up)
@@ -31,8 +43,7 @@ Right-drag to rotate. Wheel to zoom. Click the rim for a knock.
 Turn 3D off to play the flat strip. Drag the piano to scroll. Drag
 knobs vertically. Right-click a knob to reset it. Click a value to type
 a number, Enter to commit or Escape to cancel. Click a CC number to type
-0–119 or use Delete to restore the factory route. The vertical switch
-bypasses variation and restores its previous depth.
+0–119 or use Delete to restore the factory route. Set the ring to zero to disable variation.
 
 In a host, CC1 normally moves the scraper. Also try holding MIDI 60 and writing
 Scrape position automation. CC20 pressure, CC21 speed, CC22 damping,

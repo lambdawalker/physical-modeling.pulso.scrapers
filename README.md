@@ -6,12 +6,18 @@ Drag a wooden stick along a Cuban gourd, reverse direction on a metal güira or 
 
 ![Surco with Cuban Gourd and its wooden scraper](Screenshots/Surco.png)
 
+## Playing controls
+
+Use Gesture, X, Speed and Pressure to the left of the piano. X controls the center of the stroke. In Surface mode Y takes the place of Speed. Click the gesture name to audition. Humanize retains the coupled path, timing and force differences of earlier presets. Set it to zero to hear individual rings in isolation.
+
+Drag the amber center up or down to change a value. Drag the teal outer ring to change its variation, or click either number to type. At 0% the ring is off. A depth of 25% on a 0–100 control allows 60 to range from 35 to 85. The engine picks a new value for each strike or movement and leaves the knob at its base setting.
+
 ## Play a first phrase
 
 Start with **Cuban** and play **Q** on beat one, **R** on beat two and **E** on the following offbeat. Repeat over beats three and four, or hold **Z**. Change to **Merengue** and hold **V**. Turn up Damping to hear the shell recede. For a different attack, change Matched to Wire brush.
 
 - Drag the ridges to play at your own speed. Reverse mid-stroke, or pause and let the sound die away. Tap either rim for a knock. Right-drag to orbit and use the wheel to zoom.
-- Switch off Motion for a still model. Switch off 3D for a [flat playable strip](Screenshots/Strip.png). Drag the piano horizontally to scroll. Drag knobs vertically and right-click a knob to restore its default. Click a value to type, Enter to commit or Escape to cancel. The teal switch bypasses variation and restores its previous depth.
+- Switch off Motion for a still model. Switch off 3D for a [flat playable strip](Screenshots/Strip.png). Drag the piano horizontally to scroll. Drag knobs vertically and right-click a knob to restore its default. Click a value to type, Enter to commit or Escape to cancel. Set a ring to 0% to turn it off.
 - The six shortcuts at the top select bodies. The [instrument menu](Screenshots/Profiles.png) has all twelve. Selecting a body keeps your other settings. Matched picks a tool for the new body.
 - **Space** or MIDI **35** silences both the scrape and the room. Only one tool moves at a time. A new gesture takes over, and the shell continues to vibrate between strokes.
 
@@ -19,7 +25,7 @@ Start with **Cuban** and play **Q** on beat one, **R** on beat two and **E** on 
 
 ![Guicharo in Surface mode, with three loaded rake tips and the path of the last scrape](Screenshots/Surface.png)
 
-**Classic** opens with the original sound. Choose **Cuban** or **Boricua** and switch to **Surface** above the model. Turn Variation off for a repeatable path. Drag across the ribs for the rhythm and move toward either shoulder for a change in the ringing tone. Try a return stroke along the middle. You can also steer a keyboard stroke or a running groove.
+**Classic** opens with the original sound. Choose **Cuban** or **Boricua** and switch to **Surface** above the model. Set Humanize and the variation rings to zero for a repeatable path. Drag across the ribs for the rhythm and move toward either shoulder for a change in the ringing tone. Try a return stroke along the middle. You can also steer a keyboard stroke or a running groove.
 
 On **Guicharo** (Boricua), hold **Z** and turn **Wrist lean** slowly from the center to either extreme. The matched rake goes from five loaded tips to three. Watch the teal tips and listen for the gaps between clicks. A single stick has no lean control. The other ten instruments keep Classic behavior, even if Surface is selected when changing profile.
 

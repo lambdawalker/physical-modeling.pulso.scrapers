@@ -81,11 +81,12 @@ constexpr auto assignable=[] {
 // Index by host parameter ID, leaving gaps for readbacks and CC assignments.
 // Route codes 1..120 represent CC0..119. Zero restores the default.
 using Routes=std::array<int,Lean+1>;
-inline int controller(const Routes& routes,int i,bool surface=true) {
+inline int controller(const Routes& routes,int i,int last=Lean) {
+    if(i>last) return -1;
     if(routes[i]) return routes[i]-1;
     int cc=i==Pressure?20:i==Speed?21:i==Grip?22:i==Travel?23:i==Lateral?25:i==Lean?26:-1;
     if(cc>=0) for(int j:assignable)
-        if((j<Model || surface) && routes[j]==cc+1) return -1;
+        if(j<=last && routes[j]==cc+1) return -1;
     return cc;
 }
 using Patch=std::array<float,Lean+1>;
@@ -118,6 +119,12 @@ constexpr int ridges(const Patch& p) {
 constexpr int prongs(const Patch& p) {
     constexpr int teeth[]={0,1,7,10,1};
     return p[Tool]==0 ? profiles[int(p[Model])].tines : teeth[int(p[Tool])];
+}
+// A hidden Surface assignment cannot take a controller away from a
+// Classic body or from the single stick when changing tools mid-phrase.
+constexpr int lastAssignable(const Patch& p) {
+    if(!surfaceEnabled(p)) return Master;
+    return prongs(p)>1?Lean:Lateral;
 }
 inline float clean(unsigned i,float v) {
     if(i>=total) return 0;

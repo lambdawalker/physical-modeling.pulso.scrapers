@@ -125,6 +125,10 @@ int main(int argc,char** argv) {
     p.move(viewport.cx()+z.x,viewport.cy()-z.y,write);
     assert(std::abs(p.values[Position]-69)<2 && std::abs(p.values[Lateral]-50)<5);
     assert(p.up(0,0)==keyOff+manual);
+    p.feedback(Motion,0);
+    p.feedback(ContactInfo,float(packSurface(0,0)));
+    p.animate();
+    assert(p.pose.position==0 && !p.pose.contact);
     p.feedback(Gesture,(2<<10)|(manualPad<<5));
     for(int j=0;j<=30;++j) {
         p.feedback(ContactInfo,float(packSurface(.5*std::sin(.08*j),1)));

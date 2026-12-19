@@ -85,8 +85,8 @@ class Engine {
                 overrides.fill(0);gatedChannels=0;
                 if(key==-2) {key=-1;voice.lift();}
             } else if(k<120) {
-                for(int i:assignable) if(controller(routes,i,surfaceEnabled(target))==k) {
-                    if(i>=Lateral && !surfaceEnabled(target)) continue;
+                int last=lastAssignable(target);
+                for(int i:assignable) if(controller(routes,i,last)==k) {
                     overrides[i]=value+1;updateOverrides();
                     if(i==Ridges) configure();
                     return;
@@ -146,10 +146,10 @@ public:
             if(routes[mappedControl(i)]!=code) {
                 auto old=routes;
                 routes[mappedControl(i)]=code;
-                bool enabled=surfaceEnabled(patch);
+                int last=lastAssignable(patch);
                 for(int j:assignable)
-                    if(controller(old,j,enabled)!=controller(routes,j,enabled)) overrides[j]=0;
-                if(mappedControl(i)<Model || enabled) {
+                    if(controller(old,j,last)!=controller(routes,j,last)) overrides[j]=0;
+                if(mappedControl(i)<=last) {
                     if(code==2 && key==-2) endRolls();
                     if(code==25) gatedChannels=0;
                 }
@@ -157,14 +157,14 @@ public:
             return;
         }
         if(!isInput(i)) return;
-        bool enabled=surfaceEnabled(patch);
+        int last=lastAssignable(patch);
         patch[i]=clean(i,value);
         overrides[i]=0;
-        if(enabled!=surfaceEnabled(patch)) {
-            for(int j:assignable)
-                if(j>=Lateral || controller(routes,j,true)!=controller(routes,j,false)) overrides[j]=0;
-            if(!enabled) {
-                for(int j:{Lateral,Lean}) {
+        int nextLast=lastAssignable(patch);
+        if(last!=nextLast) {
+            for(int j:assignable) {
+                if(controller(routes,j,last)!=controller(routes,j,nextLast)) overrides[j]=0;
+                if(j>last && j<=nextLast) {
                     if(routes[j]==2 && key==-2) endRolls();
                     if(routes[j]==25) gatedChannels=0;
                 }

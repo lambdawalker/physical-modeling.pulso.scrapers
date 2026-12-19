@@ -62,7 +62,7 @@ public:
     Routes routes{};
     pm::ui::Entry input;
     float get(int i)const{return isMap(i)?float(routes[mappedControl(i)]):values[i];}
-    bool visible(int i) const {return i<Model || (pose.surface && (i==Lateral || pose.tines>1));}
+    bool visible(int i) const {return i<=lastAssignable(values);}
     template<class Write>void type(unsigned key,Write write){
         dirty=true;
         // A roll rate is a musical division. Accept the label or its denominator.
@@ -117,7 +117,9 @@ public:
     Panel() { updatePose(); }
     void animate() {
         if(!pose.motion) return;
-        float x=motion?float(motion&4095)/4095:.42f;
+        // At rest on the first ridge, the packed movement is exactly zero.
+        // A valid Surface readback distinguishes it from the startup pose.
+        float x=(motion || contactInfo)?float(motion&4095)/4095:.42f;
         float level=float(motion>>12)/255;
         float y=contactInfo?displacement(contactInfo):values[Lateral]*.01f;
         float lean=pose.tines==1?0:contactInfo?displacement(contactInfo>>11):values[Lean]*.01f;

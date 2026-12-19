@@ -192,7 +192,7 @@ class Draw {
             text(r.x+13,r.y+45,p.motion?readout:"Motion off",13,muted);
             double actual=i==Lateral?p.side:p.lean;
             control(i).paint(g,panel.input,i,panel.values[i],-100,100,units(i),
-                             controller(panel.routes,i),mint,p.motion?.5+.5*actual:-1);
+                             controller(panel.routes,i,lastAssignable(panel.values)),mint,p.motion?.5+.5*actual:-1);
         }
         if(p.motion && p.contact>0) {
             char nowPlaying[128];
@@ -270,7 +270,7 @@ class Draw {
             auto s=specs[i];
             auto value=panel.values[i];
             text(dial.knob.cx(),dial.cc.y-5,s.name,12,ink,1,true);
-            dial.paint(g,panel.input,i,value,s.lo,s.hi,units(i),controller(panel.routes,i,panel.pose.surface),
+            dial.paint(g,panel.input,i,value,s.lo,s.hi,units(i),controller(panel.routes,i,lastAssignable(panel.values)),
                        i==Variation?mint:amber);
             if(i==Division || (i==Tempo && value<40)) {
                 box(dial.value,theme::surface);

@@ -281,13 +281,16 @@ void checkSurface() {
     assert(std::abs(displacement(send(23,64))-.25)<.001);
     synth->set(leanMap,2);
     assert(displacement(send(1,127)>>11)==1 && !synth->get(Gesture));
+    synth->set(Tool,1);
+    send(1,28); // Single tip frees a CC1 previously assigned to lean.
+    assert(synth->get(Gesture));
     synth->set(Surface,0);
     synth->set(lateralMap,21); // a hidden Y assignment must not mute the Classic pressure CC
     send(1,28);
     assert(synth->get(Gesture));
     Routes routes{};
     routes[Lateral]=21;
-    assert(controller(routes,Pressure,false)==20 && controller(routes,Pressure,true)<0);
+    assert(controller(routes,Pressure,Master)==20 && controller(routes,Pressure,Lateral)<0);
     std::puts("Surface loads, silent Y, separation, neutral match, CC mapping and block replay passed");
 }
 void profilesTest() {

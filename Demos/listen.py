@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Make a self-contained listening page from the two synthesized demo WAVs."""
+"""Make a self-contained listening page from the synthesized demo WAVs."""
 import array
 import base64
 import io
@@ -34,8 +34,8 @@ def track(name,source,n,seconds):
         y=1+26*(x/max(peaks))**.6
         shape+=f'M{j*4+2} {30-y:.1f}v{2*y:.1f}'
     audio=base64.b64encode(clip.getvalue()).decode('ascii')
-    duration=f'{n:02}' if n else '4 BARS'
-    return f'''<button type="button" aria-label="Play {name}" aria-pressed="false">
+    duration=n if isinstance(n,str) else (f'{n:02}' if n else '4 BARS')
+    return f'''<button type="button" aria-label="Play {name} {duration}" aria-pressed="false">
         <span><i></i>{name}<small>{duration}</small></span>
         <svg viewBox="0 0 {bins*4} 60" preserveAspectRatio="none" aria-hidden="true">
         <path d="{shape}"/></svg>
@@ -46,6 +46,11 @@ with wave.open(str(root/'Demos/Surco.wav')) as demo:
 with wave.open(str(root/'Demos/Profiles.wav')) as demo:
     assert demo.getnframes()==2*demo.getframerate()*len(names)
     grid=''.join(track(name,demo,i+1,2) for i,name in enumerate(names))
+
+pairs = ['Gourd return','Soft to loud','Down, up and swish','Open then muted','Key release','Five scrapers']
+with wave.open(str(root/'Demos/Articulations.wav')) as demo:
+    assert demo.getnframes()==6*demo.getframerate()*len(pairs)
+    comparison=''.join(track(name,demo,label,3) for name in pairs for label in ('BEFORE','AFTER'))
 
 page="""<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -61,13 +66,20 @@ button[aria-pressed=true] i{width:11px;height:11px;border:0;background:#ffbd72}b
 svg{display:block;width:100%;height:42px;margin:10px 0 0;stroke-width:2.3;stroke-linecap:round;stroke:#63cdbb}
 main>button{width:100%;padding:18px 24px;font-size:20px;background:#252921}main>button svg{stroke:#e7ad6a;height:60px}button[aria-pressed=true] svg{stroke:#ffce83}
 footer{padding:20px 0;line-height:1.6}h2{font-size:20px;margin:24px 0 4px}
+.pairs{grid-template-columns:repeat(2,1fr)}.pairs button:nth-child(odd) svg{stroke:#dba365}.pairs small{white-space:nowrap}
 @media(max-width:760px){section{grid-template-columns:repeat(2,1fr)}button{font-size:14px;padding:12px 9px}span{gap:6px}small{font-size:11px}}
-@media(max-width:400px){section{grid-template-columns:1fr}}
+@media(max-width:400px){section,.pairs{grid-template-columns:1fr}}
+@media(max-width:570px){.pairs{grid-template-columns:1fr}}
 </style>
 <main><header><b>SURCO</b> PULSO <a href="https://github.com/lambdawalker/physical-modeling.pulso.scrapers">Player guide</a></header>
 <h1>Hear the scraper cross the ridges</h1>
 <p>Play the four-bar demo at 120 BPM. Listen for the long drag, two short returns and the roll in the final bar.</p>
 FEATURE
+<h2>Compare the revised strokes</h2>
+<p>Each pair plays the same MIDI through two versions of Surco. The clips are matched in level.
+Listen for the pause in the gourd return and the quiet steel strokes. In Key release,
+each note lasts longer than the one before it. Five scrapers moves from Matched to wood, steel, wire and nylon.</p>
+<section class="pairs">PAIRS</section>
 <h2>Compare the twelve profiles</h2>
 <p>Each button plays the same two seconds with room and gesture variation off. Try Wood Fish, then Merengue Pro.</p>
 <section>GRID</section>
@@ -97,5 +109,5 @@ for(const button of document.querySelectorAll('button')){
 document.onkeydown=e=>{if(e.key==='Escape')end()};
 </script></html>
 """
-out.write_text(page.replace('FEATURE',feature).replace('GRID',grid),encoding='utf-8')
+out.write_text(page.replace('FEATURE',feature).replace('GRID',grid).replace('PAIRS',comparison),encoding='utf-8')
 print(out)

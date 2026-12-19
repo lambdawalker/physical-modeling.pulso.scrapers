@@ -2,7 +2,7 @@
 
 Drag a wooden stick along a Cuban gourd, reverse direction on a metal güira or rake the springs of a reco-reco. Surco synthesizes the impacts and friction as the tool moves. Each of the 12 profiles has a fitted resonance spectrum and a matched scraper. No samples or external player are needed.
 
-[Hear the gourd](Demos/Surco.wav) · [Compare all 12 profiles](Demos/Profiles.wav) · [Download the MIDI phrase](Demos/Surco.mid) · [Get a build](https://github.com/lambdawalker/physical-modeling.pulso.scrapers/actions/workflows/release.yml)
+[Hear the gourd](Demos/Surco.wav) · [Hear six before-and-after pairs](Demos/Articulations.wav) · [Compare all 12 profiles](Demos/Profiles.wav) · [Download the MIDI phrase](Demos/Surco.mid) · [Get a build](https://github.com/lambdawalker/physical-modeling.pulso.scrapers/actions/workflows/release.yml)
 
 ![Surco with Cuban Gourd and its wooden scraper](Screenshots/Surco.png)
 
@@ -30,15 +30,25 @@ Start with **Cuban** and play **Q** on beat one, **R** on beat two and **E** on 
 | Drag | 60 | Hold this note and automate Scrape position |
 | | 73–74 | General MIDI short and long güiro |
 
-One-shots complete after note-off. Release a loop key to finish the current stroke. Roll rate sets the subdivision of K. The five grooves are original one-bar phrases in 4/4. They start on the incoming note and follow tempo changes. Auto uses host BPM or 120 BPM in the app. Turn Tempo up to override it.
+One-shots complete after note-off by default. Send **CC24 at 64–127** on the playing channel before a note to lift the tool when you release that note. Send 0–63 to return to one-shots, or CC121 to clear the switch on all channels. An explicit CC24 assignment overrides the switch. The on-screen buttons still trigger complete strokes.
+
+Release a loop key to finish the current stroke. Roll rate sets the subdivision of K. The five grooves are original one-bar phrases in 4/4. They start on the incoming note and follow tempo changes. Auto uses host BPM or 120 BPM in the app. Turn Tempo up to override it.
 
 **CC1** moves the scraper directly. The first value places it silently. Subsequent changes play along the surface. **CC20** controls pressure, **CC21** speed, **CC22** damping and **CC23** length. Pressure and damping move during a stroke. Speed and length set the next stroke. Move the corresponding control to resume automation, or send CC121 to reset controller overrides. CC120 and CC123 stop all sound.
 
 Click a CC badge and enter a number from 0 to 119. An explicit assignment takes priority over the factory mapping, including CC1. Click the badge and press Delete to restore the original routing. DAW sessions retain the assignments. The arrows beside the instrument step through profiles by name. The articulation arrows select a gesture to audition by clicking its name.
 
+## Play the revised strokes
+
+- On **Cuban Gourd**, play **G** or **M** and listen for the stick to ease off as the hand reverses. Try Speed at 62% and 150% to hear the gap change.
+- On **Merengue Pro**, play **U I** softly, then **Q W**. The comb keeps rubbing under a light touch. Try **S D** for tips, **F** for a swish or **N G M** for three lengths of turn.
+- The default **45°** angle keeps the bright sound of the video performances. For a softer steel sound with the Matched rake, try **27°** on Merengue Pro and **22°** on Merengue Mid. Raise Damping to **90%** to hear the body recede.
+
+The [articulation comparison](docs/Articulations.md) covers the A/B clips, MIDI settings, velocity sweep, reference measurements and remaining differences.
+
 ## Listen across materials
 
-To compare profiles without a DAW, run `python3 Demos/listen.py` from the repository root. Open `Downloads/Surco-Listening-Guide.html` in a browser. The file includes all 13 clips. Press a waveform to listen or Escape to stop.
+To compare profiles without a DAW, run `python3 Demos/listen.py` from the repository root. Open `Downloads/Surco-Listening-Guide.html` in a browser. The 25 clips include six before-and-after pairs. Press a waveform to listen or Escape to stop.
 
 ![Steel güira and multi-tine scraper](Screenshots/Merengue.png)
 
@@ -53,7 +63,7 @@ To compare profiles without a DAW, run `python3 Demos/listen.py` from the reposi
 
 ## Install
 
-Open the [verified 1.0.0 Actions run](https://github.com/lambdawalker/physical-modeling.pulso.scrapers/actions/runs/50416456804) and sign in to download its artifacts. The [surco-packages archive](https://github.com/lambdawalker/physical-modeling.pulso.scrapers/actions/runs/50416456804/artifacts/17278324270) contains the Linux and Windows installers, Linux VST3 ZIP and portable desktop apps. [surco-macos-installer](https://github.com/lambdawalker/physical-modeling.pulso.scrapers/actions/runs/50416456804/artifacts/17278659882) contains the Mac disk image with both universal plug-ins and the app. The installers let you choose your VST3 folder. A version tag creates a [GitHub release](https://github.com/lambdawalker/physical-modeling.pulso.scrapers/releases). The Mac binaries use ad hoc signing.
+Open the [verified 1.0.0 Actions run](https://github.com/lambdawalker/physical-modeling.pulso.scrapers/actions/runs/50423853492) and sign in to download its artifacts. The [surco-packages archive](https://github.com/lambdawalker/physical-modeling.pulso.scrapers/actions/runs/50423853492/artifacts/17283685324) contains the Linux and Windows installers, Linux VST3 ZIP and portable desktop apps. [surco-macos-installer](https://github.com/lambdawalker/physical-modeling.pulso.scrapers/actions/runs/50423853492/artifacts/17282258999) contains the Mac disk image with both universal plug-ins and the app. The installers let you choose your VST3 folder. A version tag creates a [GitHub release](https://github.com/lambdawalker/physical-modeling.pulso.scrapers/releases). The Mac binaries use ad hoc signing.
 
 On Linux, extract the two bundles from the VST3 ZIP into `~/.vst3` or use the Debian package. Extract the portable tarball as a unit and run `Surco/Surco`. In your DAW, load **Surco** on an instrument track for stereo. **Surco Multi** has three separate stereo buses. Route Body 1–2, Scraper 3–4 and Room 5–6 to the mixer to hear the full instrument.
 

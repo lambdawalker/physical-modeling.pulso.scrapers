@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #pragma once
+#include "vendor/pulso/common/include/pm/dsp/modelling.hpp"
 #include "Contact.hpp"
 #include <pm/dsp/resonators.hpp>
 #include <numbers>
@@ -111,6 +112,7 @@ class Scrape {
         return sum;
     }
 public:
+    pm::model::Response responseModel;
     void reset(double sr) {
         *this=Scrape{};
         rate=sr;
@@ -344,6 +346,8 @@ public:
             double color=m.coupling*std::clamp(1+tilt*high,.12,1.95);
             double point=1+((j%3==1)?positionColor:-positionColor);
             if(surface && stroke!=Knock) point*=azimuth[j%azimuth.size()];
+            responseModel.rotate(m.shell.x,m.shell.v,int(j),m.shell.s);
+            responseModel.rotate(m.contact.x,m.contact.v,int(j),m.contact.s);
             body+=m.body*m.shell.step((j&1?-drive:drive)*color*point,retain);
             rasp+=m.rasp*m.contact.step(force[j%6]*color,1);
         }

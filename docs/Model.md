@@ -32,13 +32,13 @@ The C++ engine uses fixed-size storage and Pulso Common for MIDI ordering, reson
 
 ## Reproduce the measurements
 
-Use a private reference directory with files whose names contain the bracketed IDs from [the table](Measurements.md). The following builds the dry probe and prints comparisons without changing the product. Python needs NumPy and FFmpeg must be in PATH. Use `--write` to regenerate the profile header and table after reviewing the chosen segments.
+Use a private reference directory with files whose names contain the bracketed IDs from [the table](Measurements.md). The following builds the dry probe and prints comparisons without changing the product. Install uv and put FFmpeg on PATH. Use `--write` to regenerate the profile header and table after reviewing the chosen segments.
 
 ```sh
 work=$(mktemp -d)
 c++ -std=c++20 -O3 -ISource -ISource/vendor/pulso/common/include tools/probe.cpp -o "$work/probe"
 (cd "$work" && ./probe)
-python3 tools/measure.py /path/to/private/audio --renders "$work"
+uv run tools/measure.py /path/to/private/audio --renders "$work"
 ```
 
 Each active 20 ms window contributes a normalized power spectrum. The fitter approximates the mean with nonnegative powers of damped sinusoidal responses, then stores their square roots. The synthetic comparison cycles over four travel lengths in both directions. The measurements describe spectral balance and contrast between impacts. They cannot establish perceptual equivalence to a particular instrument or player.

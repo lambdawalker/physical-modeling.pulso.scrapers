@@ -1,3 +1,8 @@
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.12,<3.13"
+# dependencies = ["numpy>=1.26,<3"]
+# ///
 """Measure or compare isolated scraper gestures. See docs/Articulations.md."""
 from pathlib import Path
 import argparse

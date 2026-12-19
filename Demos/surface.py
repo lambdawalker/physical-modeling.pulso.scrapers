@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.12,<3.13"
+# dependencies = ["numpy>=1.26,<3"]
+# ///
 """Reproduce the Surface comparison and a playable two-bar MIDI phrase."""
 import base64
 import json

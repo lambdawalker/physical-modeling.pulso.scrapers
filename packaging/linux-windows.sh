@@ -41,4 +41,4 @@ for license in Source/DPF/LICENSE Source/DPF/dgl/src/pugl-upstream/COPYING Sourc
   cat "$license" >> "$notices"
 done
 dpkg-deb --root-owner-group --build "$root" "dist/Surco-${v}-Linux-amd64.deb"
-python3 -m zipfile -c "dist/Surco-$v-Linux-VST3.zip" bin/{Surco,SurcoMulti}.vst3 "$notices" Source/standalone/PLAY.txt
+uv run -m zipfile -c "dist/Surco-$v-Linux-VST3.zip" bin/{Surco,SurcoMulti}.vst3 "$notices" Source/standalone/PLAY.txt

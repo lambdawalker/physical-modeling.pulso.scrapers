@@ -68,4 +68,4 @@ python3 scripts/check-vst3.py bin
 
 The [workflow](.github/workflows/release.yml) runs the full packaging build. The optional host test uses Python with NumPy, mido and pedalboard. Run `python3 Source/tests/host.py bin/Surco.vst3 --demo` to render the gourd and `python3 Demos/compare.py bin/Surco.vst3` for all profiles.
 
-[Reference measurements](docs/Measurements.md) · [MIT license](LICENSE)
+[Physical model and references](docs/Model.md) · [Reference measurements](docs/Measurements.md) · [Verification](docs/Verification.md) · [MIT license](LICENSE)

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #pragma once
+#include <atomic>
 #include "Scrape.hpp"
 #include <pm/audio/outputs.hpp>
 #include <pm/dsp/room.hpp>
@@ -214,6 +215,7 @@ public:
             }
         }
     }
+    std::atomic<unsigned> uiCommand{0};
     void activate() {displacement.reset();depths.reset();rate=0;}
     void endRolls() {
         if(heldStroke>=0) voice.releaseTool();
@@ -241,6 +243,15 @@ public:
             current[Lean]=target[Lean];
         }
         configure();
+        // A drag on the rendered instrument is independent of MIDI 60.
+        switch(uiCommand.exchange(0)){
+        case uiStop:resetSound();break;
+        case uiTouch:
+            played={};trigger=-1;heldStroke=-1;key=manual;channel=0;velocity=108./127.;
+            beginMotion();voice.touch(patch[Position]*.01,velocity);report(Down,manualPad);
+            break;
+        case uiLift:if(key==manual&&trigger<0)endRolls();break;
+        }
         unsigned e=0;
         for(unsigned i=0;i<frames;++i) {
             while(e<size && events[e].frame<=i) {

@@ -70,10 +70,10 @@ int main(int argc,char** argv) {
     assert(down(pm::ui::dockName)==first+Up);
     p.up(0,0);
     click(kit(0));
-    assert(p.down(221,287,false,write)==manual);
+    assert(p.down(221,287,false,write)==uiTouch);
     auto before=p.values[Position];
     p.move(433,280,write);
-    assert(p.values[Position]>before && p.up(433,280)==manual+keyOff);
+    assert(p.values[Position]>before && p.up(433,280)==uiLift);
     p.feedback(Gesture,(1<<10)|Down);
     p.feedback(Motion,3000|(174<<12));
     Draw(output,p,{1120,800}); save("Playing");
@@ -81,7 +81,7 @@ int main(int argc,char** argv) {
     click(views[1]);assert(!p.pose.motion);
     click(views[0]);assert(!p.pose.threeD);
     Draw(output,p,{1120,800},true); save("Strip");
-    assert(down(strip)==manual);
+    assert(down(strip)==uiTouch);
     p.up(0,0);
     for(int i=0;i<pads;++i) {
         int note=noteFor(i);
@@ -91,6 +91,13 @@ int main(int argc,char** argv) {
         assert(p.letter(keys[i],true)==-1);
         assert(p.letter(keys[i],false)==(isRoll(note)?note+keyOff:-1));
     }
+    assert(p.letter(' ',true)==uiStop);
+    p.letter(' ',false);
+    int mapping=p.book().base+p.book().keyId(first);
+    p.feedback(mapping,pm::play::Route{0,6}.code());
+    assert(p.letter(keys[0],true)==first);
+    p.feedback(mapping,0);
+    assert(p.letter(keys[0],false)==keyOff+first);
     p.letter('K',true); down(pad(strokes));
     int released=0;
     p.blur([&](int code){assert(code==keyOff+51 || code==keyOff+30); ++released;});
@@ -125,17 +132,17 @@ int main(int argc,char** argv) {
         for(float x:{.25f,.5f,.77f}) for(float y:{-.55f,0.f,.55f}) {
             auto q=p.scene.project({x,y});
             int px=viewport.cx()+std::lround(q.x),py=viewport.cy()-std::lround(q.y);
-            assert(p.down(px,py,false,write)==manual);
+            assert(p.down(px,py,false,write)==uiTouch);
             assert(std::abs(p.values[Position]-100*x)<1.7f && std::abs(p.values[Lateral]-100*y)<5);
-            assert(p.up(px,py)==keyOff+manual);
+            assert(p.up(px,py)==uiLift);
         }
     }
     click(views[4]);
     auto q=p.scene.project({.3f,-.2f}),z=p.scene.project({.69f,.5f});
-    assert(p.down(viewport.cx()+q.x,viewport.cy()-q.y,false,write)==manual);
+    assert(p.down(viewport.cx()+q.x,viewport.cy()-q.y,false,write)==uiTouch);
     p.move(viewport.cx()+z.x,viewport.cy()-z.y,write);
     assert(std::abs(p.values[Position]-69)<2 && std::abs(p.values[Lateral]-50)<5);
-    assert(p.up(0,0)==keyOff+manual);
+    assert(p.up(0,0)==uiLift);
     p.feedback(Motion,0);
     p.feedback(ContactInfo,float(packSurface(0,0)));
     p.animate();
@@ -149,9 +156,9 @@ int main(int argc,char** argv) {
     assert(p.pose.pathSize==24 && p.pose.load[0]==0 && p.pose.load[1]==0 && p.pose.load[2]>0);
     Draw(output,p,{1120,800});save("Rake");
     click(views[0]);
-    assert(p.down(field.x,field.y,false,write)==manual && p.values[Lateral]==100 && !p.values[Position]);
+    assert(p.down(field.x,field.y,false,write)==uiTouch && p.values[Lateral]==100 && !p.values[Position]);
     p.move(field.x+field.w-1,field.y+field.h-1,write);
-    assert(p.values[Lateral]==-100 && p.values[Position]==100 && p.up(0,0)==keyOff+manual);
+    assert(p.values[Lateral]==-100 && p.values[Position]==100 && p.up(0,0)==uiLift);
     click(views[1]); assert(!p.pose.motion);
     click(views[1]); Draw(output,p,{840,600});
     click(kit(2)); assert(!p.pose.surface);

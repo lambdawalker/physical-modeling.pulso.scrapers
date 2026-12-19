@@ -49,7 +49,7 @@ struct Flash {
     }
 };
 class Panel: public pm::ui::PairPiano {
-    bool held[128]{};
+    bool held[128]{},releaseKey[128]{};
     int initialY=0, initialX=0;
     pm::ui::Turn turn;
     int padRoll=-1;
@@ -217,16 +217,18 @@ public:
         if(menu>=0 && (key==27 || key==' ')) {menu=-1;dirty=true;}
         if(held[key]==press) return -1;
         held[key]=press;
-        if(key==' ') return press?stop:-1;
+        if(key==' ') return press?uiStop:-1;
         for(int i=0;i<pads;++i) if(unsigned(keys[i])==key) {
             int n=noteFor(i);
-            return press?n:(sustained(n)?keyOff+n:-1);
+            // The layout may change while the physical key is held.
+            if(press){releaseKey[key]=sustained(n);return n;}
+            return releaseKey[key]?keyOff+n:-1;
         }
         return -1;
     }
     template<class Send>
     void blur(Send send) {
-        for(int i=0;i<pads;++i) if(sustained(noteFor(i)) && held[int(keys[i])]) send(keyOff+noteFor(i));
+        for(int i=0;i<pads;++i) if(releaseKey[int(keys[i])] && held[int(keys[i])]) send(keyOff+noteFor(i));
         if(padRoll>=0) send(keyOff+padRoll);
         for(bool& k:held) k=false;
         drag=padRoll=menu=hover=-1;
@@ -292,7 +294,7 @@ public:
             }
             if(keyEditor.down(x,y,right,input,book(),write))return -1;
         }
-        if (panic.contains(x,y)) {menu=-1;return stop;}
+        if (panic.contains(x,y)) {menu=-1;return uiStop;}
         if(menu>=0) {
             for(int i=0;i<options();++i)
                 if(menuItem(i).contains(x,y)) write(Model+menu,float(menuId(i)));
@@ -333,7 +335,7 @@ public:
                 drag=Position;
                 if(pose.surface) write(Lateral,pt.side*100);
                 write(Position,pose.surface?pt.along*100:position(x));
-                return padRoll=manual;
+                return padRoll=uiTouch;
             }
             if(pose.threeD) {
                 rotating=true;

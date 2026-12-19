@@ -8,6 +8,8 @@
 #include <cstdint>
 
 namespace surco {
+// Editor commands never consume a playable MIDI note.
+constexpr int uiStop=256,uiTouch=257,uiLift=385;
 constexpr int maxSlots=2, first=36, stop=35, phrase=30, manual=60;
 constexpr const char* parts[]={"Body","Scraper"};
 enum Stroke { Down, Up, ShortD, ShortU, MidD, MidU, ChipD, ChipU,

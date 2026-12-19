@@ -140,6 +140,69 @@ class Draw {
             text(r.x+r.w-16,r.cy()+5,size,13,selected?bg:muted,2);
         }
     }
+    void playingStrip() {
+        auto& p=panel.pose;
+        auto x=[](float u) {return field.x+(field.w-1)*u;};
+        auto y=[](float side) {return field.y+(field.h-1)*(.5f-.5f*side);};
+        g.frame(field,theme::surface,8);
+        for(int i=0;i<p.ridges;++i) {
+            float u=(i+.5f)/p.ridges;
+            bool over=p.motion && p.contact>0 && std::abs(u-p.position)<.025f;
+            line(x(u),field.y+6,x(u),field.y+field.h-6,over?mint:amber,
+                 std::min(8.,290./p.ridges),over?1.:.61);
+        }
+        for(int i=field.x+4;i<field.x+field.w-7;i+=12) line(i,y(0),i+5,y(0),ink,1.3,.8);
+        text(66,184,"MOUTH",12,muted,0,true);
+        text(594,184,"TAIL",12,muted,2,true);
+        text(45,228,"Y+",12,mint,1,true);
+        text(45,353,"Y-",12,mint,1,true);
+        if(!p.motion) return;
+        for(int i=1;i<p.pathSize;++i) {
+            auto a=p.path[i-1],b=p.path[i];
+            line(x(a.along),y(a.side),x(b.along),y(b.side),well,6);
+            line(x(a.along),y(a.side),x(b.along),y(b.side),mint,3,.35+.65*i/p.pathSize);
+        }
+        for(int k=0;k<p.tines;++k) {
+            float tip=p.side+.36f*float(Contact::offset(k,p.tines));
+            double u=x(p.position),v=y(tip);
+            bool on=p.contact>0 && p.load[k]>0;
+            disc(u,v,p.tines==1?8:4.8,bg);
+            disc(u,v,p.tines==1?5:3.2,on?mint:muted);
+            if(!on) disc(u,v,p.tines==1?3:1.8,bg);
+        }
+    }
+    void surfaceControls() {
+        const auto& p=panel.pose;
+        for(int i:{Lateral,Lean}) {
+            auto r=surfaceCell(i);
+            g.frame(r,theme::surface,7);
+            if(!panel.visible(i)) {
+                text(r.x+15,r.y+24,"Single tip",14,ink,0,true);
+                text(r.x+15,r.y+45,"Choose a rake to play wrist lean",13,muted);
+                continue;
+            }
+            text(r.x+13,r.y+24,specs[i].name,14,ink,0,true);
+            char readout[32];
+            if(i==Lateral) snprintf(readout,sizeof readout,"X   %.0f %%",100.*p.position);
+            else {
+                int touching=0;
+                for(int j=0;j<p.tines;++j) if(p.load[j]>0) ++touching;
+                snprintf(readout,sizeof readout,"%d / %d tips",p.contact>0?touching:0,p.tines);
+            }
+            text(r.x+13,r.y+45,p.motion?readout:"Motion off",13,muted);
+            double actual=i==Lateral?p.side:p.lean;
+            control(i).paint(g,panel.input,i,panel.values[i],-100,100,units(i),
+                             controller(panel.routes,i,lastAssignable(panel.values)),mint,p.motion?.5+.5*actual:-1);
+        }
+        if(p.motion && p.contact>0) {
+            char nowPlaying[128];
+            int key=panel.flash.key();
+            snprintf(nowPlaying,sizeof nowPlaying,"%s    ·    X %.0f %%    ·    Y %+.0f %%",
+                     key<pads?padName(key):"Free scrape",p.position*100.,p.side*100.);
+            text(330,422,nowPlaying,14,mint,1,true);
+        } else text(330,422,p.threeD?"Drag across the ridges    ·    Right-drag to rotate    ·    Wheel to zoom":
+                    "Drag along X to scrape    ·    Move up or down for Y",13,ink,1);
+    }
     void stage() {
         g.frame({16,74,628,436},well,12);
         const auto& pose=panel.pose;
@@ -156,16 +219,22 @@ class Draw {
         }
         const char* names[]={"3D","Motion","−","+","Reset view"};
         for(int i=0;i<int(std::size(views));++i) {
-            if(i && !pose.threeD) break;
+            if(i>1 && !pose.threeD) break;
             auto r=views[i];
             bool on=i==0?pose.threeD:i==1 && pose.motion;
             g.button(r,names[i],on);
         }
+        if(supportsSurface(int(panel.values[Model]))) {
+            g.button(modes[0],"Classic",!pose.surface);
+            g.button(modes[1],"Surface",pose.surface);
+        } else text(299,107,"Classic",13,muted,1,true);
+        if(pose.threeD || pose.surface) panel.animate();
         if(pose.threeD) {
             for(int i=-13;i<=13;++i) for(int j=-5;j<=5;++j)
                 disc(viewport.cx()+21*i,viewport.cy()+21*j,.92,edge,.54);
-            panel.animate();
             panel.scene.paint(c);
+        } else if(pose.surface) {
+            playingStrip();
         } else {
             box(strip,well,12);
             int rows=ridges(panel.values);
@@ -179,6 +248,7 @@ class Draw {
             }
             text(330,387,"Drag across the ridges to play",15,ink,1,true);
         }
+        if(pose.surface) {surfaceControls();return;}
         auto f=panel.flash;
         double a=f.intensity(now,.82);
         int n=a>0 ? f.key() : panel.hover;
@@ -200,7 +270,7 @@ class Draw {
             auto s=specs[i];
             auto value=panel.values[i];
             text(dial.knob.cx(),dial.cc.y-5,s.name,12,ink,1,true);
-            dial.paint(g,panel.input,i,value,s.lo,s.hi,units(i),controller(panel.routes,i),
+            dial.paint(g,panel.input,i,value,s.lo,s.hi,units(i),controller(panel.routes,i,lastAssignable(panel.values)),
                        i==Variation?mint:amber);
             if(i==Division || (i==Tempo && value<40)) {
                 box(dial.value,theme::surface);

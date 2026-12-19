@@ -200,6 +200,99 @@ void articulationTest() {
     assert(!t.energy(0,18000) && t.energy(1,18000)>1);
     std::puts("Return pressure, steel touch, tool changes, gated lifts and CC24 precedence passed");
 }
+void checkSurface() {
+    auto p=defaults;
+    p[Room]=p[Variation]=0;
+    const std::vector<Event> slide={cc(5,1,12),cc(800,1,83),cc(1200,1,114),cc(5300,1,29)};
+    auto classic=render(p,slide,20000,128,true);
+    p[Surface]=1;
+    assert(render(p,slide,20000,128,true).data==classic.data);
+    // A lateral move changes the body drive only. Keep each crossing and
+    // the entire microscopic friction stream identical.
+    p[Lateral]=50;
+    auto side=render(p,slide,20000,128,true);
+    assert(diff(classic,side)>1 && side.data[2]==classic.data[2]);
+    assert(!side.energy(0,0,800));
+    p[Lean]=100;
+    assert(side.data==render(p,slide,20000,128,true).data);
+    assert(!render(p,{cc(0,1,64),cc(1,25,0),cc(2000,25,127),cc(3010,26,64)}).energy(0));
+    auto knock=render(p,{hit(5,44)});
+    p[Lateral]=0;
+    assert(knock.data==render(p,{hit(5,44)}).data);
+
+    Contact c;
+    for(int n:{1,5,7,10}) for(int v=0;v<=127;++v) {
+        c.update(n,.01*ccValue(Lean,v));
+        double sum=0;
+        int active=0;
+        for(int k=0;k<n;++k) {
+            assert(c.loads[k]>=0 && c.loads[k]<=3);
+            active+=c.loads[k]>0;
+            sum+=c.loads[k];
+        }
+        assert(std::abs(sum-n)<1.e-6 && c.coverage>0 && c.coverage<1.000001);
+        if(v==64) assert(active==n);
+        if(n==5 && (v==0 || v==127)) assert(active==3);
+    }
+    p[Model]=1; p[Lean]=0;
+    auto level=render(p,slide,20000,128,true);
+    p[Lean]=100;
+    auto tilted=render(p,slide,20000,128,true);
+    assert(diff(level,tilted)>1 && tilted.data[2]!=level.data[2]);
+    p[Lean]=-100;
+    assert(diff(tilted,render(p,slide,20000,128,true))>1);
+    p[Lean]=0;
+    std::vector<Event> live={cc(0,25,64),cc(1,26,64),cc(2,1,16),cc(100,1,110),
+        cc(2020,25,0),cc(2050,26,127),cc(4180,26,0),cc(7201,1,10),cc(8000,25,127),
+        cc(12666,121,0),hit(13000,36),cc(14000,26,127),hit(19000,35)};
+    for(double sr:{44100.,48000.,96000.}) {
+        auto ref=render(p,live,21000,32,true,120,sr);
+        for(int b:{1,128,512,4096}) assert(ref.data==render(p,live,21000,b,true,120,sr).data);
+        assert(!ref.energy(0,19000) && !ref.energy(2,19000));
+        auto stereo=render(p,live,21000,128,false,120,sr);
+        for(int j=0;j<21000;++j) {
+            double sum=ref.data[0][j]+ref.data[2][j]+ref.data[4][j];
+            if(std::abs(sum)<.74) assert(std::abs(sum-stereo.data[0][j])<1.e-6);
+        }
+    }
+    for(int id=2;id<=lastProfile;++id) {
+        p[Model]=id;p[Surface]=1;
+        auto other=render(p,live);
+        p[Surface]=0;
+        assert(other.data==render(p,live).data);
+    }
+    p[Model]=1;p[Surface]=1;
+    auto synth=std::make_unique<Engine>();
+    synth->patch=p;
+    float l[4800],r[4800],*out[]={l,r};
+    auto send=[&](int num,int val) {
+        auto event=cc(0,num,val);
+        synth->render(out,4800,&event,1,48000);
+        return unsigned(synth->get(ContactInfo));
+    };
+    assert(displacement(send(25,127))==1);
+    assert(displacement(send(26,0)>>11)==-1);
+    assert(send(121,0)==packSurface(0,0));
+    synth->set(mapStart+Pan,26);
+    assert(displacement(send(25,127))==0);
+    synth->set(lateralMap,75);
+    assert(displacement(send(74,0))==-1);
+    synth->set(Lateral,25);
+    assert(std::abs(displacement(send(23,64))-.25)<.001);
+    synth->set(leanMap,2);
+    assert(displacement(send(1,127)>>11)==1 && !synth->get(Gesture));
+    synth->set(Tool,1);
+    send(1,28); // Single tip frees a CC1 previously assigned to lean.
+    assert(synth->get(Gesture));
+    synth->set(Surface,0);
+    synth->set(lateralMap,21); // a hidden Y assignment must not mute the Classic pressure CC
+    send(1,28);
+    assert(synth->get(Gesture));
+    Routes routes{};
+    routes[Lateral]=21;
+    assert(controller(routes,Pressure,Master)==20 && controller(routes,Pressure,Lateral)<0);
+    std::puts("Surface loads, silent Y, separation, neutral match, CC mapping and block replay passed");
+}
 void profilesTest() {
     auto t0=std::chrono::steady_clock::now();
     double seconds=0;
@@ -226,5 +319,5 @@ void profilesTest() {
 }
 } // namespace
 int main() {
-    checkControls();manualScrape();groovesTest();articulationTest();profilesTest();
+    checkControls();manualScrape();groovesTest();articulationTest();checkSurface();profilesTest();
 }

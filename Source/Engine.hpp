@@ -10,13 +10,13 @@ using Buses=pm::audio::Outputs<maxSlots>;
 class Engine {
     Scrape voice;
     pm::dsp::Room room;
-    std::array<double,count> current{};
+    std::array<double,Lean+1> current{};
     Patch target{};
     double rate=0, smooth=0, interval=0, beat=0, next=0, velocity=0;
     unsigned clock=0, serial=0;
     int key=-1,channel=-1,cursor=0,heldStroke=-1;
     unsigned gatedChannels=0;
-    float gesture=0,movement=0;
+    float gesture=0,movement=0,contactInfo=0;
     Routes routes{},overrides{};
     double hostBpm=120, tuning=0, contactAngle=45;
     void configure() {voice.configure(target,tuning,contactAngle);}
@@ -28,7 +28,7 @@ class Engine {
     void resetSound() {
         key=heldStroke=-1;
         voice.reset(rate);
-        gesture=movement=0;
+        gesture=movement=contactInfo=0;
         room={}; room.setup(rate,1);
         clock=0;
         updateContact();
@@ -66,9 +66,8 @@ class Engine {
         next+=interval;
     }
     void updateOverrides() {
-        for(int i=0;i<Model;++i) {
-            const auto& s=specs[i];
-            target[i]=overrides[i]?clean(i,s.lo+(overrides[i]-1)*((s.hi-s.lo)/127.f)):patch[i];
+        for(int i:assignable) {
+            target[i]=overrides[i]?clean(i,ccValue(i,overrides[i]-1)):patch[i];
         }
         target[Master]=float(std::pow(10.,target[Master]*.05));
         beat=rate*60/(target[Tempo]>=40?target[Tempo]:hostBpm);
@@ -86,7 +85,8 @@ class Engine {
                 overrides.fill(0);gatedChannels=0;
                 if(key==-2) {key=-1;voice.lift();}
             } else if(k<120) {
-                for(int i=0;i<Model;++i) if(controller(routes,i)==k) {
+                int last=lastAssignable(target);
+                for(int i:assignable) if(controller(routes,i,last)==k) {
                     overrides[i]=value+1;updateOverrides();
                     if(i==Ridges) configure();
                     return;
@@ -135,24 +135,41 @@ class Engine {
 public:
     Patch patch=defaults;
     float get(unsigned i) const {
-        if(i>=mapStart) return i<total?routes[i-mapStart]:0;
-        return i<count?patch[i]:i==Gesture?gesture:movement;
+        if(i>=total) return 0;
+        if(isMap(i)) return routes[mappedControl(i)];
+        if(i==ContactInfo) return contactInfo;
+        return isInput(i)?patch[i]:i==Gesture?gesture:movement;
     }
     void set(unsigned i,float value) {
-        if(i>=mapStart && i<total) {
+        if(isMap(i)) {
             int code=int(clean(i,value));
-            if(routes[i-mapStart]!=code) {
+            if(routes[mappedControl(i)]!=code) {
                 auto old=routes;
-                routes[i-mapStart]=code;
-                for(int j=0;j<Model;++j) if(controller(old,j)!=controller(routes,j)) overrides[j]=0;
-                if(code==2 && key==-2) endRolls();
-                if(code==25) gatedChannels=0;
+                routes[mappedControl(i)]=code;
+                int last=lastAssignable(patch);
+                for(int j:assignable)
+                    if(controller(old,j,last)!=controller(routes,j,last)) overrides[j]=0;
+                if(mappedControl(i)<=last) {
+                    if(code==2 && key==-2) endRolls();
+                    if(code==25) gatedChannels=0;
+                }
             }
             return;
         }
-        if(i>=count) return;
+        if(!isInput(i)) return;
+        int last=lastAssignable(patch);
         patch[i]=clean(i,value);
-        if(i<Model) overrides[i]=0;
+        overrides[i]=0;
+        int nextLast=lastAssignable(patch);
+        if(last!=nextLast) {
+            for(int j:assignable) {
+                if(controller(routes,j,last)!=controller(routes,j,nextLast)) overrides[j]=0;
+                if(j>last && j<=nextLast) {
+                    if(routes[j]==2 && key==-2) endRolls();
+                    if(routes[j]==25) gatedChannels=0;
+                }
+            }
+        }
     }
     void activate() {rate=0;}
     void endRolls() {
@@ -176,6 +193,10 @@ public:
             resetSound();
         } else updateOverrides();
         if(key==manual) voice.slide(patch[Position]*.01);
+        if(!surfaceEnabled(target)) {
+            current[Lateral]=target[Lateral];
+            current[Lean]=target[Lean];
+        }
         configure();
         unsigned e=0;
         for(unsigned i=0;i<frames;++i) {
@@ -190,6 +211,13 @@ public:
             for(int j:{Pitch,Pressure,Angle,Grip,Body,Rasp,Pan,Room,Master}) {
                 double delta=target[j]-current[j];
                 current[j]=std::abs(delta)<.0001?target[j]:current[j]+smooth*delta;
+            }
+            if(surfaceEnabled(target)) {
+                for(int j:{Lateral,Lean}) {
+                    double delta=target[j]-current[j];
+                    current[j]=std::abs(delta)<.0001?target[j]:current[j]+smooth*delta;
+                }
+                voice.orient(current[Lateral]*.01,current[Lean]*.01);
             }
             if((clock++&31)==0) updateContact();
             double dry[2];
@@ -211,6 +239,8 @@ public:
             pair.left[i]=limit((l+wl)*current[Master]);
             pair.right[i]=limit((r+wr)*current[Master]);
         }
+        contactInfo=surfaceEnabled(target)?float(packSurface(current[Lateral]*.01,
+            prongs(target)>1?current[Lean]*.01:0)):0;
         movement=float(unsigned(voice.position()*4095+.5)|(unsigned(voice.contact()*255+.5)<<12));
     }
 };

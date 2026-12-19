@@ -8,15 +8,25 @@ class Editor final : public UI {
     Panel panel;
     Clock::time_point next{};
     int editing=-1;
+    bool tracing=false;
     Canvas view() const { return {int(getWidth()),int(getHeight())}; }
     void finish() {
         if (editing>=0) editParameter(editing,false);
+        if(tracing) {
+            editParameter(Position,false); editParameter(Lateral,false);
+            tracing=false;
+        }
         editing=-1;
     }
     void write(int i,float v) {
         v=clean(i,v);
         if (panel.get(i)==v) return;
-        if (editing!=i) {
+        if(panel.drag==Position && panel.pose.surface && (i==Lateral || i==Position)) {
+            if(!tracing) {
+                editParameter(Position,true); editParameter(Lateral,true);
+                tracing=true;
+            }
+        } else if (editing!=i) {
             finish(); editParameter(i,true); editing=i;
         }
         panel.feedback(i,v);

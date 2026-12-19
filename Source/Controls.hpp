@@ -32,7 +32,9 @@ constexpr const char* padName(int i) {return i<strokes?strokeNames[i]:grooves[i-
 enum ParameterId {
     Pitch, Ridges, Grip, Center, Pressure, Speed, Travel, Angle,
     Body, Rasp, Pan, Variation, Division, Tempo, Room, Master,
-    Model, Tool, Position, count, Gesture=count, Motion, mapStart, total=mapStart+Model
+    Model, Tool, Position, count, Gesture=count, Motion, mapStart,
+    // All existing host IDs, including the hidden assignments, are fixed.
+    Surface=mapStart+Model, Lateral, Lean, ContactInfo, lateralMap, leanMap, total
 };
 constexpr const char* tools[]={"Matched","Wood stick","Steel comb","Wire brush","Nylon pick"};
 constexpr const char* divisions[]={"1/8","1/8 T","1/16","1/16 T","1/32"};
@@ -42,7 +44,7 @@ struct Spec {
     float lo, hi, initial;
 };
 constexpr float lastProfile=std::size(profiles)-1;
-constexpr Spec specs[]={
+constexpr Spec originalSpecs[]={
     {"Pitch","pitch","st",-7,7,0}, {"Ridges","ridges","%",50,160,100},
     {"Damping","grip","%",0,100,0}, {"Center","center","%",0,100,50},
     {"Pressure","pressure","%",0,100,50}, {"Speed","speed","%",25,250,100},
@@ -55,28 +57,61 @@ constexpr Spec specs[]={
     {"Scrape position","position","%",0,100,50},
     {"Gesture","gesture","",0,16777215,0}, {"Movement","movement","",0,16777215,0}
 };
-static_assert(std::size(specs)==mapStart && std::size(strokeNames)==strokes && sizeof(keys)==pads+1);
+static_assert(std::size(originalSpecs)==mapStart && std::size(strokeNames)==strokes && sizeof(keys)==pads+1);
+static_assert(Gesture==19 && mapStart==21 && Surface==37);
+constexpr auto specs=[] {
+    std::array<Spec,total> s{};
+    std::copy_n(originalSpecs,mapStart,s.begin());
+    s[Surface]={"Playing mode","surface","",0,1,0};
+    s[Lateral]={"Placement Y","lateral","%",-100,100,0};
+    s[Lean]={"Wrist lean","lean","%",-100,100,0};
+    s[ContactInfo]={"Surface motion","surface_motion","",0,16777215,0};
+    return s;
+}();
+constexpr bool isMap(unsigned i) {return (i>=mapStart && i<Surface) || i==lateralMap || i==leanMap;}
+constexpr bool isInput(unsigned i) {return i<count || (i>=Surface && i<=Lean);}
+constexpr int mapId(int i) {return i==Lateral?lateralMap:i==Lean?leanMap:mapStart+i;}
+constexpr int mappedControl(int i) {return i==lateralMap?Lateral:i==leanMap?Lean:i-mapStart;}
+constexpr auto assignable=[] {
+    std::array<int,Model+2> ids{};
+    for(int i=0;i<Model;++i) ids[i]=i;
+    ids[Model]=Lateral; ids[Model+1]=Lean;
+    return ids;
+}();
+// Index by host parameter ID, leaving gaps for readbacks and CC assignments.
 // Route codes 1..120 represent CC0..119. Zero restores the default.
-using Routes=std::array<int,Model>;
-inline int controller(const Routes& routes,int i) {
+using Routes=std::array<int,Lean+1>;
+inline int controller(const Routes& routes,int i,int last=Lean) {
+    if(i>last) return -1;
     if(routes[i]) return routes[i]-1;
-    int cc=i==Pressure?20:i==Speed?21:i==Grip?22:i==Travel?23:-1;
-    if(cc>=0) for(int code:routes) if(code==cc+1) return -1;
+    int cc=i==Pressure?20:i==Speed?21:i==Grip?22:i==Travel?23:i==Lateral?25:i==Lean?26:-1;
+    if(cc>=0) for(int j:assignable)
+        if(j<=last && routes[j]==cc+1) return -1;
     return cc;
 }
-using Patch=std::array<float,count>;
+using Patch=std::array<float,Lean+1>;
 constexpr Patch defaults=[] {
     Patch p{};
-    for(int i=0;i<count;++i) p[i]=specs[i].initial;
+    for(int i=0;i<=Lean;++i) if(isInput(i)) p[i]=specs[i].initial;
     return p;
 }();
+constexpr bool supportsSurface(int profile) {
+    auto shape=profiles[profile].shape;
+    return shape==Shape::Gourd || shape==Shape::Slim;
+}
+constexpr bool surfaceEnabled(const Patch& p) {return p[Surface]!=0 && supportsSurface(int(p[Model]));}
+constexpr float ccValue(int i,int v) {
+    if(i==Lateral || i==Lean) return (v-64)*(100.f/(v<64?64:63));
+    const auto& s=specs[i];
+    return s.lo+v*((s.hi-s.lo)/127.f);
+}
 struct Kit { const char* name; int model; };
 constexpr Kit kits[]={
     {"Cuban",0},{"Boricua",1},{"Merengue",2},{"Resin",5},{"Fish",7},{"Reco",9}
 };
-constexpr bool discrete(unsigned i){return i==Division || i==Model || i==Tool;}
+constexpr bool discrete(unsigned i){return i==Division || i==Model || i==Tool || i==Surface;}
 constexpr const char* option(int i,int n) {
-    return i==Division?divisions[n]:i==Tool?tools[n]:profiles[n].name;
+    return i==Surface?(n?"Surface":"Classic"):i==Division?divisions[n]:i==Tool?tools[n]:profiles[n].name;
 }
 constexpr int ridges(const Patch& p) {
     return int(profiles[int(p[Model])].grooves*p[Ridges]*.01f+.5f);
@@ -85,8 +120,15 @@ constexpr int prongs(const Patch& p) {
     constexpr int teeth[]={0,1,7,10,1};
     return p[Tool]==0 ? profiles[int(p[Model])].tines : teeth[int(p[Tool])];
 }
+// A hidden Surface assignment cannot take a controller away from a
+// Classic body or from the single stick when changing tools mid-phrase.
+constexpr int lastAssignable(const Patch& p) {
+    if(!surfaceEnabled(p)) return Master;
+    return prongs(p)>1?Lean:Lateral;
+}
 inline float clean(unsigned i,float v) {
-    if(i>=mapStart) return std::isfinite(v)?std::clamp(std::round(v),0.f,120.f):0;
+    if(i>=total) return 0;
+    if(isMap(i)) return std::isfinite(v)?std::clamp(std::round(v),0.f,120.f):0;
     const auto& s=specs[i];
     v=std::isfinite(v)?std::clamp(v,s.lo,s.hi):s.initial;
     return discrete(i) || i==Tempo?std::round(v):v;

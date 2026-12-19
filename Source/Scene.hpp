@@ -13,6 +13,8 @@ constexpr Rect viewport{28,166,604,240};
 constexpr Rect views[]={{30,88,58,29},{96,88,90,29},
                         {411,88,42,29},{461,88,42,29},{511,88,117,29}};
 constexpr Rect strip{56,225,548,122};
+constexpr Rect field{66,219,528,134};
+constexpr Rect modes[]={{198,88,96,29},{301,88,100,29}};
 
 // Per-editor software depth buffer. Pixel centers and hit tests use the
 // same projection. Static scenes survive repaints for parameter changes.
@@ -70,6 +72,25 @@ public:
             width=height=0;
         }
     }
+    // Pick just the instrument: following the moving tool itself would
+    // cause a jump on every pointer event. Rim knocks remain separate.
+    int locate(int x,int y,bool threeD,art::Point& pt,bool dragging=false) const {
+        if(!threeD) {
+            if(!dragging && !field.contains(x,y)) return -1;
+            pt={std::clamp(float(x-field.x)/(field.w-1),0.f,1.f),
+                std::clamp(1.f-2.f*(y-field.y)/(field.h-1),-1.f,1.f)};
+            return 0;
+        }
+        if(!viewport.contains(x,y)) return -1;
+        pm::ui::Hit hit{0,1,0,0};
+        const auto& t=mesh.triangles;
+        for(std::size_t i=0;i<mesh.bodyEnd;i+=3)
+            pm::ui::hitTriangle(t[i],t[i+1],t[i+2],x-viewport.cx(),viewport.cy()-y,i,hit);
+        if(hit.depth>=1) return -1;
+        if(mesh.articulation(hit.first)==1) return 1;
+        return mesh.locate(hit.first,hit.u,hit.v,pt,dragging)?0:-1;
+    }
+    pulso::art::Vertex project(art::Point p) const {return mesh.project(p);}
     int pick(int x,int y,bool threeD) const {
         if(!threeD) return strip.contains(x,y)?0:-1;
         if (!viewport.contains(x,y)) return -1;

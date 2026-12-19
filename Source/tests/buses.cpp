@@ -13,6 +13,22 @@
 using namespace surco;
 namespace {
 int pitch;
+// In the pinned DPF adapter two internal controls and 130 MIDI values
+// per channel precede the instrument parameters.
+constexpr unsigned midiBase=2, paramBase=midiBase+16*130;
+struct Point : v3_param_value_queue_cpp {
+    unsigned id;
+    double value;
+    Point(unsigned index,double normalized):v3_param_value_queue_cpp{},id(index),value(normalized) {
+        queue.get_param_id=[](void* p){return (*static_cast<Point**>(p))->id;};
+        queue.get_point_count=[](void*)->int32_t { return 1; };
+        queue.get_point=[](void* p,int32_t,int32_t* offset,double* v)->v3_result {
+            auto& pt=**static_cast<Point**>(p);
+            *offset=pt.id<paramBase?86:0; *v=pt.value;
+            return V3_OK;
+        };
+    }
+};
 void check(const char* path, bool multi) {
     void* lib=dlopen(path,RTLD_NOW|RTLD_LOCAL);
     if (!lib) std::fprintf(stderr,"%s\n",dlerror());
@@ -76,20 +92,35 @@ void check(const char* path, bool multi) {
     block.output_params=reinterpret_cast<v3_param_changes**>(&changes);
     block.nframes=frames; block.num_output_buses=buses; block.outputs=buffers;
     block.input_events=reinterpret_cast<v3_event_list**>(&list);
+    static Point mode(paramBase+Surface,0),model(paramBase+Model,0),
+        y(midiBase+25,96./127),lean(midiBase+26,1);
+    static Point* assignments[]={&mode,&model,&y,&lean};
+    v3_param_changes_cpp input{};
+    input.changes.get_param_count=[](void*)->int32_t{return mode.value?4:2;};
+    input.changes.get_param_data=[](void*,int i){
+        return reinterpret_cast<v3_param_value_queue**>(&assignments[i]);
+    };
+    auto* inputs=&input;
+    block.input_params=reinterpret_cast<v3_param_changes**>(&inputs);
     float error=0;
     for (double sr:{44100.,48000.,96000.}) {
         v3_process_setup setup{V3_REALTIME,V3_SAMPLE_32,frames,sr};
         assert(proc.setup_processing(processor,&setup)==0);
-        for (int n=30; n<first+strokes; ++n) {
+        for (int n=30; n<first+strokes+2; ++n) {
             if(n==stop) continue;
-            pitch=n;
+            int profile=n-(first+strokes);
+            mode.value=profile>=0;
+            model.value=std::max(0,profile)/double(lastProfile);
+            pitch=profile>=0?first:n;
             assert(comp.set_active(component,1)==0);
             assert(proc.set_processing(processor,1)==0);
             for (auto& channel:audio) std::fill_n(channel,frames,123.f);
             assert(proc.process(processor,&block)==0);
             Engine engine;
-            Event hit{317,3,{0x90,uint8_t(n),108}};
-            engine.render(reference,frames,&hit,1,sr,multi);
+            engine.set(Surface,mode.value);
+            engine.set(Model,std::max(0,profile));
+            Event score[]={{86,3,{0xb0,25,96}},{86,3,{0xb0,26,127}},{317,3,{0x90,uint8_t(pitch),108}}};
+            engine.render(reference,frames,score+(profile<0?2:0),profile<0?1:3,sr,multi);
             for (int ch=0; ch<2*buses; ++ch) {
                 float peak=0;
                 for (int i=0; i<frames; ++i) {

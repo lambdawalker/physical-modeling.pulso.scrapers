@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #pragma once
+#include "vendor/pulso/common/include/pm/ui/studio.hpp"
 #include "Scene.hpp"
 #include "Contact.hpp"
 #include <chrono>
@@ -56,8 +57,17 @@ class Panel: public pm::ui::PairPiano {
     Clock::time_point pianoStart{};
     float startYaw=0,startPitch=0;
     bool rotating=false;
-    void rebuild() { scene.update(pose); dirty=true; }
+    void rebuild() { auto m=studioPanel.pair();
+        studioPanel.place(pose,0,m.angle,m.distance,int(m.type),{18,6,6},10,60);
+        scene.update(pose);dirty=true; }
 public:
+    pm::ui::StudioPanel studioPanel{total,viewport,true,.6f,1.8f};
+    bool stripVisible()const{return menu<0&&!(pose.surface&&pointPad.open)&&!keyEditor.open();}
+    pm::ui::MicStrip micStrip()const{
+        return studioPanel.pair();
+    }
+    void cameraChanged(){rebuild();}
+
     Scene scene;
     Patch values=defaults;
     pm::ui::PointPad pointPad{.shortView=true};
@@ -127,7 +137,7 @@ public:
         double scale=pose.zoom*(pose.form==art::Form::Steel?.91:1.);
         double span=std::cos(pose.yaw);
         if(std::abs(span)<.2) span=std::copysign(.2,span);
-        double u=((x-viewport.cx())/scale-z*std::sin(pose.yaw))/(312*span);
+        double u=((x-viewport.cx()-pose.pan.x)/scale-z*std::sin(pose.yaw))/(312*span);
         return float(100*std::clamp(u+.5,0.,1.));
     }
     void updatePose() {

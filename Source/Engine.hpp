@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MIT
 #pragma once
+#include "vendor/pulso/common/include/pm/dsp/studio.hpp"
+#include "vendor/pulso/common/include/pm/dsp/radiation.hpp"
 #include <atomic>
 #include "Scrape.hpp"
 #include <pm/audio/outputs.hpp>
@@ -37,6 +39,7 @@ class Engine {
         configure();
     }
     void resetSound() {
+        studio.clear();studio.prepareAll(rate);
         for(int d=0;d<1;++d)offset[d].reset(d);
         key=heldStroke=-1;
         voice.reset(rate);
@@ -171,6 +174,7 @@ class Engine {
         return float(a<=.75?x:std::copysign(1-.25/(1+4*(a-.75)),x));
     }
 public:
+    pm::dsp::studio::Rack<2> studio{.79,.59,1.83};
     Patch patch=defaults;
     float get(unsigned i) const {
         if(i>=Executions::first)return i<total?executionData[i]:0;
@@ -252,6 +256,7 @@ public:
             break;
         case uiLift:if(key==manual&&trigger<0)endRolls();break;
         }
+        studio.bpm=bpm;studio.prepareAll(rate);
         unsigned e=0;
         for(unsigned i=0;i<frames;++i) {
             while(e<size && events[e].frame<=i) {
@@ -274,24 +279,29 @@ public:
                 voice.orient(live(0,Lateral)*.01,live(0,Lean)*.01);
             }
             if((clock++&31)==0) updateContact();
+            if((clock&31)==1||!studio.field.input[0].scene.half.x)
+                for(int d=0;d<2;d++)studio.emit(d,pm::acoustic::scraper(voice.position(),live(0,Lateral)*.01,d==0));
             double dry[2];
             voice.tick(live(0,Pressure)*.01,(live(0,Angle)-5)/80,live(0,Grip)*.01,dry[0],dry[1]);
             double pan=live(0,Pan)*.01;
             double l=0,r=0,send=0;
             for(int d=0;d<2;++d) {
                 double x=dry[d]*live(0,Body+d)*.019;
+                x=studio.process(d,x);
                 double a=x*std::sqrt(.5-.5*pan),b=x*std::sqrt(.5+.5*pan);
                 send+=x;
                 if(multi) {
                     auto pair=buses.voice(d);
-                    pair.left[i]=limit(a*current[Master]); pair.right[i]=limit(b*current[Master]);
+                    a*=current[Master];b*=current[Master];studio.limit(a,b,d);
+                    pair.left[i]=limit(a); pair.right[i]=limit(b);
                 } else {l+=a;r+=b;}
             }
             double wl,wr;
             room.tick(float(send*current[Room]*.006),wl,wr,rate);
+            studio.wet.add(send,wl,wr);
             auto pair=multi?buses.wet():buses.voice(0);
-            pair.left[i]=limit((l+wl)*current[Master]);
-            pair.right[i]=limit((r+wr)*current[Master]);
+            l=(l+wl)*current[Master];r=(r+wr)*current[Master];studio.limit(l,r);
+            pair.left[i]=limit(l);pair.right[i]=limit(r);
         }
         contactInfo=surfaceEnabled(target)?float(packSurface(live(0,Lateral)*.01,
             prongs(target)>1?live(0,Lean)*.01:0)):0;

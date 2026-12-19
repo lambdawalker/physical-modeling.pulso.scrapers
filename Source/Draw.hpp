@@ -202,7 +202,7 @@ class Draw {
             snprintf(nowPlaying,sizeof nowPlaying,"%s    ·    X %.0f %%    ·    Y %+.0f %%",
                      key<pads?padName(key):"Free scrape",p.position*100.,p.side*100.);
             text(330,422,nowPlaying,14,mint,1,true);
-        } else text(330,422,p.threeD?"Drag across the ridges    ·    Right-drag to rotate    ·    Wheel to zoom":
+        } else text(330,422,p.threeD?"MMB orbit  /  Shift + MMB pan  /  Ctrl + MMB or wheel zoom":
                     "Drag along X to scrape    ·    Move up or down for Y",13,ink,1);
     }
     void stage() {
@@ -261,7 +261,7 @@ class Draw {
             else snprintf(msg,sizeof msg,"%s    ·    MIDI %d",padName(n),noteFor(n));
             text(330,449,msg,15,n<8?amber:mint,1,true,a>0?std::min(1.,a*4):1.);
         } else text(330,449,pose.threeD?"Drag the ridges to play    ·    Tap the rim to knock":"Hold K for a roll",15,ink,1,true);
-        text(330,482,pose.threeD ? "Right-drag to rotate    ·    Wheel to zoom    ·    Hold Z to B for grooves"
+        text(330,482,pose.threeD ? "MMB orbit  /  Shift + MMB pan  /  Ctrl + MMB or wheel zoom"
             : "Hold Z to B for grooves    ·    Drag the keyboard to scroll",13,muted,1);
     }
     void controls(){
@@ -349,6 +349,7 @@ public:
             else controls();
         }
         triggers();menu();
+        if(panel.stripVisible())panel.studioPanel.paint(g,panel.micStrip());
 #ifndef SURCO_PORTABLE_UI
         cairo_restore(c);
 #endif

@@ -303,8 +303,9 @@ class Draw {
         }
         int current=panel.chosen;
         panel.heading(g,current>=strokes?"Loop":"Stroke",padName(current),noteFor(current),char(std::toupper(keys[current])),current,pads);
-        const char* labels[]={"X",panel.visible(Lateral)?"Y":"Speed","Pressure"};
-        for(int j=1;j<4;++j){
+        if(panel.pose.surface)panel.pointPad.paint(g,panel.input,panel.pointData());
+        const char* labels[]={"X","Speed","Pressure"};
+        for(int j=panel.pose.surface?3:1;j<4;++j){
             int i=panel.quick(j),var=depthId(i);
             if(var<0)continue;
             panel.playControl(g,panel.input,j,labels[j-1],i,panel.get(i),specs[i].lo,specs[i].hi,
@@ -340,7 +341,12 @@ public:
             text(r.cx(),r.cy()+4,kits[i].name,12,on?bg:ink,1,true);
         }
         g.button(panic,"Stop   /   Space");
-        if(panel.menu<0){stage();controls();}
+        if(panel.menu<0){
+            stage();
+            if(panel.pose.surface&&panel.pointPad.open)
+                panel.pointPad.paint(g,panel.input,panel.pointData(),true);
+            else controls();
+        }
         triggers();menu();
 #ifndef SURCO_PORTABLE_UI
         cairo_restore(c);

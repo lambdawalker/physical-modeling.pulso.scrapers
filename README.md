@@ -12,6 +12,14 @@ Use Gesture, X, Speed and Pressure to the left of the piano. X controls the cent
 
 Drag the amber center up or down to change a value. Drag the teal outer ring to change its variation, or click either number to type. At 0% the ring is off. A depth of 25% on a 0–100 control allows 60 to range from 35 to 85. The engine picks a new value for each strike or movement and leaves the knob at its base setting.
 
+### Surface point
+
+On a supported profile, choose Surface and drag the amber point beside the piano. Click X or Y to type a coordinate. The arrow opens a larger view with separate sliders for X and Y variation. Click either teal percentage to type it or its badge to assign a controller. Right-click the pad to center it. Right-click a slider to reset that axis.
+
+Choose the ellipse for a rounded area or the rectangle for independent X and Y movement. The cross varies one axis at a time. The teal area stays within the current surface. Set one slider to zero to move along a line, or both to zero to repeat the same target. Set Humanize to zero to isolate the target from the scrape’s natural path variation.
+
+![Expanded XY control with a 25% horizontal and 35% vertical radius](Screenshots/SurfacePoint.png)
+
 ## Play a first phrase
 
 Start with **Cuban** and play **Q** on beat one, **R** on beat two and **E** on the following offbeat. Repeat over beats three and four, or hold **Z**. Change to **Merengue** and hold **V**. Turn up Damping to hear the shell recede. For a different attack, change Matched to Wire brush.

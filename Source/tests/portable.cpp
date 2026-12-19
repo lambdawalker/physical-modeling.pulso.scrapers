@@ -108,6 +108,9 @@ int main(int argc,char** argv) {
     // Physical coordinates survive camera transforms. The moving tool and
     // trace must not intercept picks. Exercise the actual panel gestures.
     click(kit(0)); click(modes[1]); assert(p.pose.surface && !p.visible(Lean));
+    click(pm::ui::PointPad::expand); assert(p.pointPad.open);
+    click(pm::ui::PointPad::shape(2,true)); assert(p.get(pointShape)==2);
+    click(pm::ui::PointPad::close); assert(!p.pointPad.open);
     click(kit(1)); assert(p.pose.surface && p.visible(Lean));
     type(control(Lateral).value,"-45"); type(control(Lean).value,"80");
     assert(p.values[Lateral]==-45 && p.values[Lean]==80);

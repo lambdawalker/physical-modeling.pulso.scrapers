@@ -38,7 +38,7 @@ enum ParameterId {
     Surface=mapStart+Model, Lateral, Lean, ContactInfo, lateralMap, leanMap, depthStart
 };
 using Depths=pm::dsp::DepthBank<depthStart,1,Pitch,Grip,Center,Pressure,Speed,Travel,Angle,Body,Rasp,Pan,Lateral,Lean>;
-constexpr int total=Depths::end;
+constexpr int pointShape=Depths::end,total=pointShape+1;
 constexpr int depthId(int i){return Depths::id(i);}
 
 constexpr const char* tools[]={"Matched","Wood stick","Steel comb","Wire brush","Nylon pick"};
@@ -132,6 +132,7 @@ constexpr int lastAssignable(const Patch& p) {
     return prongs(p)>1?Lean:Lateral;
 }
 inline float clean(unsigned i,float v) {
+    if(i==pointShape)return std::isfinite(v)?std::clamp(std::round(v),0.f,2.f):0;
     if(i>=depthStart)return Depths::clean(i,v);
     if(i>=total) return 0;
     if(isMap(i)) return std::isfinite(v)?std::clamp(std::round(v),0.f,120.f):0;

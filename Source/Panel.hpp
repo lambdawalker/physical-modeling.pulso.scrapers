@@ -60,6 +60,15 @@ class Panel: public pm::ui::PairPiano {
 public:
     Scene scene;
     Patch values=defaults;
+    pm::ui::PointPad pointPad{.shortView=true};
+    pm::ui::PointPad::Data pointData()const{
+        auto axis=[&](int i){
+            int var=i==Center?depthId(Center):depthId(Lateral);
+            return pm::ui::PointPad::Axis{i,var,get(i),get(var),controller(routes,i,lastAssignable(values)),
+                                          depthCC(var),int(specs[i].lo),int(specs[i].hi)};
+        };
+        return {0,pointShape,int(get(pointShape)),axis(Center),axis(Lateral)};
+    }
     int quick(int j) const{
         const int controls[]={Center,visible(Lateral)?Lateral:Speed,Pressure};
         return controls[j-1];
@@ -173,7 +182,7 @@ public:
             if (values[i]==v) return;
             values[i]=v;
             if(i==Surface || i==Model || i==Tool) {
-                contactInfo=0; pose.contact=0;
+                pointPad.open=false;contactInfo=0; pose.contact=0;
                 updatePose();
             } else if(i==Ridges || i==Angle) {
                 appearance(pose,values); rebuild();
@@ -223,6 +232,10 @@ public:
     }
     template<class Write>
     void move(int x,int y, Write write) {
+        if(drag==-3){
+            pointPad.move(x,y,pointData(),write);
+            dirty=true;return;
+        }
         if(menu>=0) {
             int k=-1;
             for(int i=0;i<options();++i) if(menuItem(i).contains(x,y)) k=i;
@@ -317,12 +330,16 @@ public:
             write(Model,float(kits[i].model));
             return -1;
         }
+        if(pose.surface&&pointPad.down(x,y,right,pointData(),input,write)){
+            if(pointPad.drag>=0)drag=-3;
+            return -1;
+        }
         if(gestureDial().contains(x,y)){
             if(right)chosen=0;
             else{drag=-2;turn={y,float(chosen)};}
             return -1;
         }
-        for(int j=1;j<4;++j){
+        for(int j=pose.surface?3:1;j<4;++j){
             int i=quick(j),var=depthId(i);
             if(var<0)continue;
             if(playPress(x,y,right,input,turn,drag,j,i,get(i),defaults[i],units(i),var,get(var),write))return -1;

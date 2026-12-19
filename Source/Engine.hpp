@@ -8,6 +8,7 @@
 namespace surco {
 using Buses=pm::audio::Outputs<maxSlots>;
 class Engine {
+    int shape=0;
     pm::dsp::LiveDepths<Depths> depths;
     pm::dsp::Offsets<Depths,Lean+1> offset[1];
     double live(int d,int field)const{return offset[d].read(field,current[field],specs);}
@@ -41,8 +42,19 @@ class Engine {
     void report(int n,int src) {
         gesture=float(((++serial&255)<<10)|(src<<5)|n);
     }
+    void beginMotion(){
+        auto& variation=offset[0];
+        variation.begin(target,specs,depths.active);
+        if(surfaceEnabled(target)){
+            double x=target[Center],y=target[Lateral];
+            variation.rng.point(x,y,depths.active[depthId(Center)],depths.active[depthId(Lateral)],
+                                shape,0,100,-100,100);
+            variation.delta[Center]=x-target[Center];
+            variation.delta[Lateral]=y-target[Lateral];
+        }
+    }
     void excite(int n,int pad,double v,double seconds=4) {
-        offset[0].begin(target,specs,depths.active);
+        beginMotion();
         auto hit=target;
         for(int i:{Center,Speed,Travel})hit[i]=float(offset[0].read(i,target[i],specs));
         voice.start(n,v,hit,seconds);
@@ -110,7 +122,7 @@ class Engine {
             if(k==1) {
                 double pos=value/127.;
                 if(key!=-2 || ch!=channel) {
-                    heldStroke=-1; key=-2; channel=ch; offset[0].begin(target,specs,depths.active);voice.touch(pos,.85); report(Down,manualPad);
+                    heldStroke=-1; key=-2; channel=ch; beginMotion();voice.touch(pos,.85); report(Down,manualPad);
                 } else voice.slide(pos);
             }
             if(k==121) {updateOverrides();configure();}
@@ -128,7 +140,7 @@ class Engine {
         channel=ch;
         key=heldStroke=-1;
         if(k==manual) {
-            offset[0].begin(target,specs,depths.active);voice.touch(patch[Position]*.01,velocity);key=k;report(Down,manualPad);
+            beginMotion();voice.touch(patch[Position]*.01,velocity);key=k;report(Down,manualPad);
         } else if(isRoll(k)) {
             key=k;cursor=0;next=0;
             interval=beat/(n==Roll?stepsPerBeat[int(target[Division])]:4);
@@ -144,13 +156,15 @@ class Engine {
 public:
     Patch patch=defaults;
     float get(unsigned i) const {
-        if(i>=depthStart)return i<total?depths.patch[i]:0;
+        if(i==pointShape)return float(shape);
+        if(i>=depthStart)return i<Depths::end?depths.patch[i]:0;
         if(i>=total) return 0;
         if(isMap(i)) return routes[mappedControl(i)];
         if(i==ContactInfo) return contactInfo;
         return isInput(i)?patch[i]:i==Gesture?gesture:movement;
     }
     void set(unsigned i,float value) {
+        if(i==pointShape){shape=int(clean(i,value));return;}
         if(i>=depthStart){depths.set(i,value);return;}
         if(isMap(i)) {
             int code=int(clean(i,value));

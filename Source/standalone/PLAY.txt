@@ -27,5 +27,9 @@ bypasses variation and restores its previous depth.
 In a host, CC1 normally moves the scraper. Also try holding MIDI 60 and writing
 Scrape position automation. CC20 pressure, CC21 speed, CC22 damping,
 CC23 length, CC121 returns to panel control. GM 73 short, 74 long.
+Send CC24 at 64 or higher to lift the tool on note release. Below 64
+restores one-shots. A custom binding on CC24 takes priority.
+For a softer comb sound set Angle to 27 degrees on Merengue Pro or
+22 on Merengue Mid. Try Damping at 90% and play S D F G.
 Surco mixes to stereo. Surco Multi has separate stereo outputs for
 Body (1–2), Scraper (3–4) and Room (5–6).

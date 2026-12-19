@@ -14,18 +14,24 @@ class Engine {
     Patch target{};
     double rate=0, smooth=0, interval=0, beat=0, next=0, velocity=0;
     unsigned clock=0, serial=0;
-    int key=-1,channel=-1,cursor=0;
+    int key=-1,channel=-1,cursor=0,heldStroke=-1;
+    unsigned gatedChannels=0;
     float gesture=0,movement=0;
     Routes routes{},overrides{};
-    double hostBpm=120;
-    void configure() {voice.configure(target,current[Pitch]);}
+    double hostBpm=120, tuning=0, contactAngle=45;
+    void configure() {voice.configure(target,tuning,contactAngle);}
+    void updateContact() {
+        tuning=current[Pitch];
+        contactAngle=current[Angle];
+        configure();
+    }
     void resetSound() {
-        key=-1;
+        key=heldStroke=-1;
         voice.reset(rate);
         gesture=movement=0;
         room={}; room.setup(rate,1);
         clock=0;
-        configure();
+        updateContact();
     }
     void report(int n,int src) {
         gesture=float(((++serial&255)<<10)|(src<<5)|n);
@@ -77,7 +83,7 @@ class Engine {
         if(status==0xb0) {
             if(k==120 || k==123) {resetSound();return;}
             if(k==121) {
-                overrides.fill(0);
+                overrides.fill(0);gatedChannels=0;
                 if(key==-2) {key=-1;voice.lift();}
             } else if(k<120) {
                 for(int i=0;i<Model;++i) if(controller(routes,i)==k) {
@@ -86,10 +92,16 @@ class Engine {
                     return;
                 }
             }
+            // Explicit CC bindings above have priority. Latch the mode
+            // on note-on so a foot switch cannot steal an ongoing stroke.
+            if(k==24) {
+                if(value>=64) gatedChannels|=1u<<ch;
+                else gatedChannels&=~(1u<<ch);
+            }
             if(k==1) {
                 double pos=value/127.;
                 if(key!=-2 || ch!=channel) {
-                    key=-2; channel=ch; voice.touch(pos,.85); report(Down,manualPad);
+                    heldStroke=-1; key=-2; channel=ch; voice.touch(pos,.85); report(Down,manualPad);
                 } else voice.slide(pos);
             }
             if(k==121) {updateOverrides();configure();}
@@ -97,7 +109,7 @@ class Engine {
         }
         if(status!=0x90 && status!=0x80) return;
         if(!value || status==0x80) {
-            if(key==k && ch==channel) endRolls();
+            if((heldStroke==k || key==k) && ch==channel) endRolls();
             return;
         }
         if(k==stop) {resetSound();return;}
@@ -105,13 +117,16 @@ class Engine {
         if(n<0 && k!=manual) return;
         velocity=value/127.;
         channel=ch;
-        key=-1;
+        key=heldStroke=-1;
         if(k==manual) {
             voice.touch(patch[Position]*.01,velocity);key=k;report(Down,manualPad);
         } else if(isRoll(k)) {
             key=k;cursor=0;next=0;
             interval=beat/(n==Roll?stepsPerBeat[int(target[Division])]:4);
-        } else excite(n,n,velocity);
+        } else {
+            if(gatedChannels&(1u<<ch)) heldStroke=k;
+            excite(n,n,velocity);
+        }
     }
     static float limit(double x) {
         double a=std::abs(x);
@@ -131,6 +146,7 @@ public:
                 routes[i-mapStart]=code;
                 for(int j=0;j<Model;++j) if(controller(old,j)!=controller(routes,j)) overrides[j]=0;
                 if(code==2 && key==-2) endRolls();
+                if(code==25) gatedChannels=0;
             }
             return;
         }
@@ -139,7 +155,11 @@ public:
         if(i<Model) overrides[i]=0;
     }
     void activate() {rate=0;}
-    void endRolls() {key=-1;voice.lift();}
+    void endRolls() {
+        if(heldStroke>=0) voice.releaseTool();
+        key=heldStroke=-1;
+        voice.lift();
+    }
     template<class Midi>
     void render(float** outputs,unsigned frames,const Midi* events,unsigned size,
                 double sr,bool multi=false,double bpm=120) {
@@ -150,7 +170,7 @@ public:
         hostBpm=std::isfinite(bpm)&&bpm>0?std::clamp(bpm,25.,320.):120;
         if(rate!=sr) {
             rate=sr; smooth=1-std::exp(-250/rate);
-            key=-1;serial=0;overrides.fill(0);
+            key=-1;serial=0;gatedChannels=0;overrides.fill(0);
             updateOverrides();
             std::copy(target.begin(),target.end(),current.begin());
             resetSound();
@@ -171,7 +191,7 @@ public:
                 double delta=target[j]-current[j];
                 current[j]=std::abs(delta)<.0001?target[j]:current[j]+smooth*delta;
             }
-            if((clock++&31)==0) configure();
+            if((clock++&31)==0) updateContact();
             double dry[2];
             voice.tick(current[Pressure]*.01,(current[Angle]-5)/80,current[Grip]*.01,dry[0],dry[1]);
             double pan=current[Pan]*.01;

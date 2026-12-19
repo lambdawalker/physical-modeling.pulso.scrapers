@@ -65,6 +65,10 @@ for sr in (44100,48000,96000):
 a=render([play(36)])
 b=render([play(36),cc(22,127,.035)])
 assert energy(b[:,3200:])<energy(a[:,3200:])*.78
+one_shot=render([play(36),play(36,.09,0)])
+gated=render([cc(24,127,0),play(36),play(36,.09,0)])
+assert energy(one_shot[:,8000:])>4*energy(gated[:,8000:])
+print('CC24 lifted the scraper on key release')
 for event in (play(35,.07),cc(123,0,.07),cc(120,0,.07)):
     assert not np.any(render([play(36),event])[:,3360:])
 for note in (51,30,33):

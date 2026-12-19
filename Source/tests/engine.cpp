@@ -154,6 +154,52 @@ void groovesTest() {
     assert(!t.energy(0,14000));
     std::puts("Five grooves, roll phase across tempo changes, transport stop and block sizes passed");
 }
+void articulationTest() {
+    auto dry=defaults;
+    dry[Room]=dry[Variation]=0;
+    auto back=render(dry,{hit(0,48)},21000);
+    assert(back.energy(0,0,3000)>5*back.energy(0,5300,8300));
+    assert(back.energy(0,10500,14000)>5*back.energy(0,5300,8300));
+
+    dry[Model]=2;
+    auto oneShot=render(dry,{hit(0,36),hit(4900,36,0)},54000);
+    auto quiet=render(dry,{hit(0,36,24)},54000);
+    auto loud=render(dry,{hit(0,36,127)},54000);
+    assert(oneShot.energy(0,24000,32000)>1 && !oneShot.energy(0,48000));
+    assert(quiet.energy(0)>.04*loud.energy(0) && quiet.energy(0)<.3*loud.energy(0));
+    auto gate=cc(0,24,64);
+    auto off=hit(4900,36,0);
+    auto shortNote=render(dry,{gate,hit(0,36),off},54000);
+    assert(shortNote.energy(0,0,4900)==oneShot.energy(0,0,4900));
+    assert(shortNote.energy(0,4900,5200)>0 && !shortNote.energy(0,11500));
+    assert(!diff(oneShot,render(dry,{gate,hit(0,36),hit(0,36,0)},54000)));
+    assert(!diff(oneShot,render(dry,{gate,cc(0,121,0),hit(0,36),off},54000)));
+    assert(!diff(oneShot,render(dry,{gate,cc(0,24,63),hit(0,36),off},54000)));
+    auto other=off; other.data[0]=0x81;
+    assert(!diff(oneShot,render(dry,{gate,hit(0,36),other},54000)));
+    auto takeover=render(dry,{gate,hit(0,36),hit(4200,37),off},54000);
+    assert(takeover.energy(0,18000,24000)>1);
+    auto damped=dry;damped[Grip]=90;
+    assert(render(damped,{hit(0,36)},54000).energy(0)<oneShot.energy(0)*.8);
+    auto shallow=dry; shallow[Angle]=24;
+    assert(diff(oneShot,render(shallow,{hit(0,36)},54000))>1);
+    for(auto tool:{0,1,2,3,4}) {
+        auto patch=shallow; patch[Tool]=tool;
+        auto turn=render(patch,{hit(0,48)},42000);
+        assert(turn.energy(0,0,11500)>0 && turn.energy(0,16200,25000)>0);
+        assert(!turn.energy(0,36000));
+    }
+    // A user route on CC24 wins over the optional lift switch.
+    auto synth=std::make_unique<Engine>();
+    synth->patch=dry;
+    synth->set(mapStart+Pan,25);
+    Take t(24000);
+    float* outputs[]={t.data[0].data(),t.data[1].data()};
+    Event bound[]={cc(0,24,127),hit(0,36),off};
+    synth->render(outputs,24000,bound,3,48000);
+    assert(!t.energy(0,18000) && t.energy(1,18000)>1);
+    std::puts("Return pressure, steel touch, tool changes, gated lifts and CC24 precedence passed");
+}
 void profilesTest() {
     auto t0=std::chrono::steady_clock::now();
     double seconds=0;
@@ -180,5 +226,5 @@ void profilesTest() {
 }
 } // namespace
 int main() {
-    checkControls();manualScrape();groovesTest();profilesTest();
+    checkControls();manualScrape();groovesTest();articulationTest();profilesTest();
 }

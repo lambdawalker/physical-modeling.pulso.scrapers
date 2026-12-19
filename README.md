@@ -6,6 +6,28 @@ Drag a wooden stick along a Cuban gourd, reverse direction on a metal güira or 
 
 ![Surco with Cuban Gourd and its wooden scraper](Screenshots/Surco.png)
 
+## Execution profiles
+
+Click the small rectangle above a key to edit it without playing it. Scroll to reach any MIDI note from 0 to 127. The color at the tip matches the destination in the instrument selector. Play the key itself to audition the result.
+
+**Studio** starts with the live controls. **Rock**, **Cha-cha**, **Salsa** and **Timba** each suggest a different fingering for C2–B2 (MIDI 36–47). They are editable maps. You supply the rhythm. Changing an assignment affects only the current layout.
+
+Choose a stroke, its pressure and its speed. X places the stroke along the scraper. Y sets lateral placement on instruments that support Surface mode. Try **Cha-cha** on C2 and D2 for long down and up strokes, then G2 for a short stroke.
+
+- Select a destination or execution with the arrows to assign it, or click **Assign** to accept the displayed pair. **Silence** disables a key. **Default** restores that layout's original behavior for the key.
+- Slots 01–08 start with factory executions. Edits affect every key using that execution, even in another layout. **Copy** assigns a free slot from 09–16 to the selected key for independent editing. **Rename** accepts up to 12 printable ASCII characters. Press Enter to save. Click **Reset** twice to restore the shared execution.
+- On **Position**, drag the point or set each coordinate from 0 to 127. Choose an ellipse or rectangle, adjust the two radii independently and rotate the area. Zero fixes an axis before rotation. Both radii at zero disable position variation. Each note adds the channel's signed movement to the offset, then samples within both the area and the playable bounds.
+
+### MIDI input for assigned keys
+
+| Mode | X | Y |
+| --- | --- | --- |
+| Switches (default) | CC102, negative if CC112 ≥ 64 | CC103, negative if CC113 ≥ 64 |
+| Bipolar | CC102 − 64 | CC103 − 64 |
+| Separate | CC102 − CC112 | CC103 − CC113 |
+
+Select the mode on **MIDI input**. It applies to every layout in the instance. CC121 resets movement on that channel. The host saves the maps and profiles with the project. Standalone saves the layout and execution bank in execution-v1.txt under the app preferences on exit.
+
 ## Playing controls
 
 Use Gesture, X, Speed and Pressure to the left of the piano. X controls the center of the stroke. In Surface mode Y takes the place of Speed. Click the gesture name to audition. Humanize retains the coupled path, timing and force differences of earlier presets. Set it to zero to hear individual rings in isolation.
@@ -16,7 +38,7 @@ Drag the amber center up or down to change a value. Drag the teal outer ring to 
 
 On a supported profile, choose Surface and drag the amber point beside the piano. Click X or Y to type a coordinate. The arrow opens a larger view with separate sliders for X and Y variation. Click either teal percentage to type it or its badge to assign a controller. Right-click the pad to center it. Right-click a slider to reset that axis.
 
-Choose the ellipse for a rounded area or the rectangle for independent X and Y movement. The cross varies one axis at a time. The teal area stays within the current surface. Set one slider to zero to move along a line, or both to zero to repeat the same target. Set Humanize to zero to isolate the target from the scrape’s natural path variation.
+Choose the ellipse for a rounded area or the rectangle for independent X and Y movement. The teal area stays within the current surface. Set one slider to zero to move along a line, or both to zero to repeat the same target. Set Humanize to zero to isolate the target from the scrape’s natural path variation.
 
 ![Expanded XY control with a 25% horizontal and 35% vertical radius](Screenshots/SurfacePoint.png)
 

@@ -317,8 +317,8 @@ class Draw {
             int k=action(n);
             if(k<0)return {n,0,nullptr,false,true};
             char shortcut=n==noteFor(k)?char(std::toupper(keys[k])):0;
-            return {n,shortcut,k>=strokes?"P":marks[k],k>=strokes,false,active(k),k==current};
-        });
+            return {n,shortcut,k>=strokes?"P":marks[k],k>=strokes,false,active(k),k==current,0};
+        },panel.book(),panel.keyEditor.note,panel.selected);
     }
 public:
 #ifdef SURCO_PORTABLE_UI
@@ -343,7 +343,8 @@ public:
         g.button(panic,"Stop   /   Space");
         if(panel.menu<0){
             stage();
-            if(panel.pose.surface&&panel.pointPad.open)
+            if(panel.keyEditor.open())panel.keyEditor.paint(g,panel.input,panel.book());
+            else if(panel.pose.surface&&panel.pointPad.open)
                 panel.pointPad.paint(g,panel.input,panel.pointData(),true);
             else controls();
         }

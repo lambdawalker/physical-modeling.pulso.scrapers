@@ -8,6 +8,7 @@
 #endif
 #include "../Engine.hpp"
 #include "../Draw.hpp"
+#include <pm/play/standalone.hpp>
 #include <SDL.h>
 #include <atomic>
 #include <memory>
@@ -27,6 +28,8 @@ struct Audio {
     }
     void play(int note) {
         if (note<0) return;
+        if(note==uiStop){silence=1;return;}
+        if(note==uiTouch||note==uiLift){engine.uiCommand.store(note);return;}
         auto cursor=write.load();
         if (cursor-read.load()==capacity) {
             if (note==stop || note>=keyOff) silence=1;
@@ -37,12 +40,12 @@ struct Audio {
     }
     static void callback(void* ptr, Uint8* data, int size) {
         auto& a=*static_cast<Audio*>(ptr);
-        for(int i=0;i<total;++i) if(isInput(i) || isMap(i)) a.engine.set(i,a.controls[i].load());
+        for(int i=0;i<total;++i) if(isInput(i) || isMap(i) || i>=depthStart) a.engine.set(i,a.controls[i].load());
         unsigned start=a.read.load(),end=a.write.load(),n=end-start;
         Event events[capacity];
         for (unsigned i=0; i<n; ++i) events[i]=a.queue[(start+i)%capacity];
         a.read=end;
-        if (a.silence.exchange(0)) { n=1; events[0]={0,3,{0x90,stop,108}}; }
+        if (a.silence.exchange(0)) { n=1; events[0]={0,3,{0xb0,120,0}}; }
         float l[512],r[512],*out[]={l,r};
         float* dst=reinterpret_cast<float*>(data);
         for (int left=size/8; left>0; left-=512) {
@@ -85,6 +88,12 @@ int main(int argc,char** argv) {
         p.feedback(i,value);
         audio->controls[i]=p.get(i);
     };
+    pm::play::LocalMap<Executions> layout;
+    if(!test){
+        char* folder=SDL_GetPrefPath("Pulso","Surco");
+        layout.load(folder,write);
+        SDL_free(folder);
+    }
     SDL_PauseAudioDevice(device,0);
     Uint32 start=SDL_GetTicks();
     if (test) audio->play(p.letter('q',true));
@@ -163,6 +172,7 @@ int main(int argc,char** argv) {
         SDL_Delay(15);
     }
     SDL_CloseAudioDevice(device);
+    if(!layout.save(p.book()))SDL_Log("Could not save execution profiles");
     SDL_DestroyWindow(window);
     SDL_Quit();
     return test && !audio->hits[0].load() ? 1 : 0;

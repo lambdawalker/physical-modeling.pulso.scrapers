@@ -1,11 +1,15 @@
 // SPDX-License-Identifier: MIT
 #pragma once
+#include <pm/play/execution.hpp>
+#include <pm/dsp/performance.hpp>
 #include "Profiles.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
 
 namespace surco {
+// Editor commands never consume a playable MIDI note.
+constexpr int uiStop=256,uiTouch=257,uiLift=385;
 constexpr int maxSlots=2, first=36, stop=35, phrase=30, manual=60;
 constexpr const char* parts[]={"Body","Scraper"};
 enum Stroke { Down, Up, ShortD, ShortU, MidD, MidU, ChipD, ChipU,
@@ -34,8 +38,14 @@ enum ParameterId {
     Body, Rasp, Pan, Variation, Division, Tempo, Room, Master,
     Model, Tool, Position, count, Gesture=count, Motion, mapStart,
     // All existing host IDs, including the hidden assignments, are fixed.
-    Surface=mapStart+Model, Lateral, Lean, ContactInfo, lateralMap, leanMap, total
+    Surface=mapStart+Model, Lateral, Lean, ContactInfo, lateralMap, leanMap, depthStart
 };
+using Depths=pm::dsp::DepthBank<depthStart,1,Pitch,Grip,Center,Pressure,Speed,Travel,Angle,Body,Rasp,Pan,Lateral,Lean>;
+constexpr int pointShape=Depths::end;
+using Executions=pm::play::Library<pm::play::Surco,pointShape+1>;
+constexpr int total=Executions::end;
+constexpr int depthId(int i){return Depths::id(i);}
+
 constexpr const char* tools[]={"Matched","Wood stick","Steel comb","Wire brush","Nylon pick"};
 constexpr const char* divisions[]={"1/8","1/8 T","1/16","1/16 T","1/32"};
 constexpr int stepsPerBeat[]={2,3,4,6,8};
@@ -50,7 +60,7 @@ constexpr Spec originalSpecs[]={
     {"Pressure","pressure","%",0,100,50}, {"Speed","speed","%",25,250,100},
     {"Length","travel","%",15,120,100}, {"Angle","angle","deg",5,85,45},
     {"Body","body","%",0,150,100}, {"Scraper","rasp","%",0,150,100},
-    {"Pan","pan","%",-100,100,0}, {"Variation","variation","%",0,100,38},
+    {"Pan","pan","%",-100,100,0}, {"Humanize","variation","%",0,100,38},
     {"Roll rate","division","",0,4,2}, {"Tempo","tempo","bpm",39,240,39},
     {"Room","room","%",0,100,10}, {"Output","output","dB",-36,6,-3},
     {"Profile","model","",0,lastProfile,0}, {"Scraper type","tool","",0,4,0},
@@ -127,6 +137,9 @@ constexpr int lastAssignable(const Patch& p) {
     return prongs(p)>1?Lean:Lateral;
 }
 inline float clean(unsigned i,float v) {
+    if(i>=Executions::first)return i<total?Executions::clean(i,v):0;
+    if(i==pointShape)return std::isfinite(v)?std::clamp(std::round(v),0.f,1.f):0;
+    if(i>=depthStart)return Depths::clean(i,v);
     if(i>=total) return 0;
     if(isMap(i)) return std::isfinite(v)?std::clamp(std::round(v),0.f,120.f):0;
     const auto& s=specs[i];

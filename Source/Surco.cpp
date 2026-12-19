@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #include "DistrhoPlugin.hpp"
 #include "Engine.hpp"
+#include <cstring>
 
 START_NAMESPACE_DISTRHO
 using namespace surco;
@@ -10,6 +11,10 @@ class Surco final : public Plugin {
     pm::midi::EventOrder<MidiEvent> midi;
 public:
     Surco(): Plugin(total,0,0) {}
+    void setState(const char* key,const char* value) override {
+        if(std::strcmp(key,"stopPlayback")==0){engine.uiCommand.store(uiStop);return;}
+        if(std::strcmp(key,"touchSurface")==0)engine.uiCommand.store(value[0]=='1'?uiTouch:uiLift);
+    }
     const char* getLabel() const override { return DISTRHO_PLUGIN_NAME; }
     const char* getMaker() const override { return "Pulso"; }
     const char* getLicense() const override { return "MIT"; }
@@ -27,6 +32,27 @@ public:
     }
 #endif
     void initParameter(uint32_t i, Parameter& p) override {
+        auto& executionParam=p;
+#include <pm/play/parameter.inc>
+        if(i==pointShape){
+            p.name="Point shape";p.symbol="point_shape";
+            p.hints=kParameterIsAutomatable|kParameterIsInteger;
+            p.ranges.min=p.ranges.def=0;p.ranges.max=1;
+            return;
+        }
+        if(i>=depthStart){
+            int field=Depths::source(i);
+            bool map=Depths::mapping(i);
+            char name[80],symbol[64];
+            const char* label=specs[field].name;
+            snprintf(name,sizeof name,"%s variation%s",label,map?" CC":"");
+            snprintf(symbol,sizeof symbol,"depth_%d%s",field,map?"_cc":"");
+            p.name=name;p.symbol=symbol;p.unit=map?"":"%";
+            p.hints=kParameterIsAutomatable;
+            if(map)p.hints|=kParameterIsHidden|kParameterIsInteger;
+            p.ranges.min=p.ranges.def=0;p.ranges.max=map?120:100;
+            return;
+        }
         if(isMap(i)){
             const auto& target=specs[mappedControl(i)];
             char name[64],symbol[64];

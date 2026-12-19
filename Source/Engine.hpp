@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #pragma once
+#include <atomic>
 #include "Scrape.hpp"
 #include <pm/audio/outputs.hpp>
 #include <pm/dsp/room.hpp>
@@ -8,12 +9,22 @@
 namespace surco {
 using Buses=pm::audio::Outputs<maxSlots>;
 class Engine {
+    int shape=0;
+    std::array<float,total> executionData{};
+    pm::play::Controls displacement;
+    pm::play::Book book()const{return Executions::book(executionData.data(),1);}
+    pm::dsp::LiveDepths<Depths> depths;
+    pm::dsp::Offsets<Depths,Lean+1> offset[1];
+    double live(int d,int field)const{return offset[d].read(field,current[field],specs);}
+
     Scrape voice;
     pm::dsp::Room room;
     std::array<double,Lean+1> current{};
     Patch target{};
     double rate=0, smooth=0, interval=0, beat=0, next=0, velocity=0;
     unsigned clock=0, serial=0;
+    pm::play::Route played{};
+    int trigger=-1;
     int key=-1,channel=-1,cursor=0,heldStroke=-1;
     unsigned gatedChannels=0;
     float gesture=0,movement=0,contactInfo=0;
@@ -21,11 +32,12 @@ class Engine {
     double hostBpm=120, tuning=0, contactAngle=45;
     void configure() {voice.configure(target,tuning,contactAngle);}
     void updateContact() {
-        tuning=current[Pitch];
-        contactAngle=current[Angle];
+        tuning=live(0,Pitch);
+        contactAngle=live(0,Angle);
         configure();
     }
     void resetSound() {
+        for(int d=0;d<1;++d)offset[d].reset(d);
         key=heldStroke=-1;
         voice.reset(rate);
         gesture=movement=contactInfo=0;
@@ -36,8 +48,29 @@ class Engine {
     void report(int n,int src) {
         gesture=float(((++serial&255)<<10)|(src<<5)|n);
     }
+    void beginMotion(){
+        auto& variation=offset[0];
+        variation.begin(target,specs,depths.active);
+        if(played.assigned()){
+            auto p=displacement.strike(book(),played,channel,variation.rng);
+            variation.delta[Center]=100.*p[pm::play::X]/127.-target[Center];
+            int y=p[pm::play::Y];
+            variation.delta[Lateral]=100.*(y-64)/(y<64?64.:63.)-target[Lateral];
+            variation.delta[Speed]=25.+2.25*p[pm::play::Release]-target[Speed];
+            variation.delta[Pressure]=p[pm::play::Pressure]-target[Pressure];
+        }else if(surfaceEnabled(target)){
+            double x=target[Center],y=target[Lateral];
+            variation.rng.point(x,y,depths.active[depthId(Center)],depths.active[depthId(Lateral)],
+                                shape,0,100,-100,100);
+            variation.delta[Center]=x-target[Center];
+            variation.delta[Lateral]=y-target[Lateral];
+        }
+    }
     void excite(int n,int pad,double v,double seconds=4) {
-        voice.start(n,v,target,seconds);
+        beginMotion();
+        auto hit=target;
+        for(int i:{Center,Speed,Travel})hit[i]=float(offset[0].read(i,target[i],specs));
+        voice.start(n,v,hit,seconds);
         report(n,pad);
     }
     void pattern() {
@@ -80,6 +113,8 @@ class Engine {
         int status=data[0]&240,ch=data[0]&15,k=data[1],value=data[2];
         if(k>127 || value>127) return;
         if(status==0xb0) {
+            displacement.receive(book().mode(),ch,k,value);
+            if(depths.control(k,value))return;
             if(k==120 || k==123) {resetSound();return;}
             if(k==121) {
                 overrides.fill(0);gatedChannels=0;
@@ -101,7 +136,7 @@ class Engine {
             if(k==1) {
                 double pos=value/127.;
                 if(key!=-2 || ch!=channel) {
-                    heldStroke=-1; key=-2; channel=ch; voice.touch(pos,.85); report(Down,manualPad);
+                    played={};trigger=-1;heldStroke=-1; key=-2; channel=ch; beginMotion();voice.touch(pos,.85); report(Down,manualPad);
                 } else voice.slide(pos);
             }
             if(k==121) {updateOverrides();configure();}
@@ -109,19 +144,22 @@ class Engine {
         }
         if(status!=0x90 && status!=0x80) return;
         if(!value || status==0x80) {
-            if((heldStroke==k || key==k) && ch==channel) endRolls();
+            if((heldStroke==k || (key>=0&&trigger==k)) && ch==channel) endRolls();
             return;
         }
-        if(k==stop) {resetSound();return;}
-        int n=action(k);
-        if(n<0 && k!=manual) return;
+        auto route=book().route(k);
+        if(route.silent())return;
+        if(k==stop&&!route.assigned()){resetSound();return;}
+        int n=route.assigned()?book().read(route)[pm::play::Gesture]:action(k);
+        if(n<0 && k!=manual)return;
+        played=route;trigger=k;
         velocity=value/127.;
         channel=ch;
         key=heldStroke=-1;
-        if(k==manual) {
-            voice.touch(patch[Position]*.01,velocity);key=k;report(Down,manualPad);
-        } else if(isRoll(k)) {
-            key=k;cursor=0;next=0;
+        if(!route.assigned()&&k==manual) {
+            beginMotion();voice.touch(patch[Position]*.01,velocity);key=k;report(Down,manualPad);
+        } else if(route.assigned()?n==Roll:isRoll(k)) {
+            key=route.assigned()?first+Roll:k;cursor=0;next=0;
             interval=beat/(n==Roll?stepsPerBeat[int(target[Division])]:4);
         } else {
             if(gatedChannels&(1u<<ch)) heldStroke=k;
@@ -135,12 +173,18 @@ class Engine {
 public:
     Patch patch=defaults;
     float get(unsigned i) const {
+        if(i>=Executions::first)return i<total?executionData[i]:0;
+        if(i==pointShape)return float(shape);
+        if(i>=depthStart)return i<Depths::end?depths.patch[i]:0;
         if(i>=total) return 0;
         if(isMap(i)) return routes[mappedControl(i)];
         if(i==ContactInfo) return contactInfo;
         return isInput(i)?patch[i]:i==Gesture?gesture:movement;
     }
     void set(unsigned i,float value) {
+        if(i>=Executions::first){if(i<total)executionData[i]=Executions::clean(i,value);return;}
+        if(i==pointShape){shape=int(clean(i,value));return;}
+        if(i>=depthStart){depths.set(i,value);return;}
         if(isMap(i)) {
             int code=int(clean(i,value));
             if(routes[mappedControl(i)]!=code) {
@@ -171,7 +215,8 @@ public:
             }
         }
     }
-    void activate() {rate=0;}
+    std::atomic<unsigned> uiCommand{0};
+    void activate() {displacement.reset();depths.reset();rate=0;}
     void endRolls() {
         if(heldStroke>=0) voice.releaseTool();
         key=heldStroke=-1;
@@ -198,6 +243,15 @@ public:
             current[Lean]=target[Lean];
         }
         configure();
+        // A drag on the rendered instrument is independent of MIDI 60.
+        switch(uiCommand.exchange(0)){
+        case uiStop:resetSound();break;
+        case uiTouch:
+            played={};trigger=-1;heldStroke=-1;key=manual;channel=0;velocity=108./127.;
+            beginMotion();voice.touch(patch[Position]*.01,velocity);report(Down,manualPad);
+            break;
+        case uiLift:if(key==manual&&trigger<0)endRolls();break;
+        }
         unsigned e=0;
         for(unsigned i=0;i<frames;++i) {
             while(e<size && events[e].frame<=i) {
@@ -217,15 +271,15 @@ public:
                     double delta=target[j]-current[j];
                     current[j]=std::abs(delta)<.0001?target[j]:current[j]+smooth*delta;
                 }
-                voice.orient(current[Lateral]*.01,current[Lean]*.01);
+                voice.orient(live(0,Lateral)*.01,live(0,Lean)*.01);
             }
             if((clock++&31)==0) updateContact();
             double dry[2];
-            voice.tick(current[Pressure]*.01,(current[Angle]-5)/80,current[Grip]*.01,dry[0],dry[1]);
-            double pan=current[Pan]*.01;
+            voice.tick(live(0,Pressure)*.01,(live(0,Angle)-5)/80,live(0,Grip)*.01,dry[0],dry[1]);
+            double pan=live(0,Pan)*.01;
             double l=0,r=0,send=0;
             for(int d=0;d<2;++d) {
-                double x=dry[d]*current[Body+d]*.019;
+                double x=dry[d]*live(0,Body+d)*.019;
                 double a=x*std::sqrt(.5-.5*pan),b=x*std::sqrt(.5+.5*pan);
                 send+=x;
                 if(multi) {
@@ -239,8 +293,8 @@ public:
             pair.left[i]=limit((l+wl)*current[Master]);
             pair.right[i]=limit((r+wr)*current[Master]);
         }
-        contactInfo=surfaceEnabled(target)?float(packSurface(current[Lateral]*.01,
-            prongs(target)>1?current[Lean]*.01:0)):0;
+        contactInfo=surfaceEnabled(target)?float(packSurface(live(0,Lateral)*.01,
+            prongs(target)>1?live(0,Lean)*.01:0)):0;
         movement=float(unsigned(voice.position()*4095+.5)|(unsigned(voice.contact()*255+.5)<<12));
     }
 };

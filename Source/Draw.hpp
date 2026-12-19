@@ -191,6 +191,8 @@ class Draw {
             }
             text(r.x+13,r.y+45,p.motion?readout:"Motion off",13,muted);
             double actual=i==Lateral?p.side:p.lean;
+            int var=depthId(i);if(var<0)continue;
+            control(i,true).paint(g,panel.input,var,panel.get(var),0,100,{"%"},panel.depthCC(var));
             control(i).paint(g,panel.input,i,panel.values[i],-100,100,units(i),
                              controller(panel.routes,i,lastAssignable(panel.values)),mint,p.motion?.5+.5*actual:-1);
         }
@@ -266,12 +268,15 @@ class Draw {
         g.frame({660,74,444,436},theme::surface,11);
         for(int j=1;j<4;++j)box({672,74+j*108,420,1},edge);
         for(int i=0;i<Model;++i) {
+
+            int var=depthId(i);
+            if(var>=0)control(i,true).paint(g,panel.input,var,panel.get(var),0,100,{"%"},panel.depthCC(var));
             auto dial=control(i);
             auto s=specs[i];
             auto value=panel.values[i];
             text(dial.knob.cx(),dial.cc.y-5,s.name,12,ink,1,true);
             dial.paint(g,panel.input,i,value,s.lo,s.hi,units(i),controller(panel.routes,i,lastAssignable(panel.values)),
-                       i==Variation?mint:amber);
+                       amber);
             if(i==Division || (i==Tempo && value<40)) {
                 box(dial.value,theme::surface);
                 const char* label=i==Tempo?"Auto":divisions[int(value)];
@@ -280,7 +285,6 @@ class Draw {
                 else g.center(dial.value,label,amber,pm::ui::mono);
             }
         }
-        pm::ui::paintSwitch(g,variationSwitch,panel.values[Variation]>0);
     }
     bool active(int i) const {return panel.flash.intensity(now,.26)>0 && panel.flash.key()==i;}
     void triggers(){
@@ -298,15 +302,23 @@ class Draw {
             text(r.x+33,r.cy()+5,padName(n),n==24?12:13,lit?bg:ink);
         }
         int current=panel.chosen;
-        panel.heading(g,current>=strokes?"Loop":"Stroke",padName(current),noteFor(current),char(std::toupper(keys[current])));
+        panel.heading(g,current>=strokes?"Loop":"Stroke",padName(current),noteFor(current),char(std::toupper(keys[current])),current,pads);
+        if(panel.pose.surface)panel.pointPad.paint(g,panel.input,panel.pointData());
+        const char* labels[]={"X","Speed","Pressure"};
+        for(int j=panel.pose.surface?3:1;j<4;++j){
+            int i=panel.quick(j),var=depthId(i);
+            if(var<0)continue;
+            panel.playControl(g,panel.input,j,labels[j-1],i,panel.get(i),specs[i].lo,specs[i].hi,
+                              units(i),var,panel.get(var));
+        }
         panel.keyboard().paint(g,[&](int n)->pm::ui::PianoLabel{
             constexpr const char* marks[]={"D","U","SD","SU","MD","MU","CD","CU","K","TD","TU","S","T","F","M","R","BD","BU","Sw","Fl","LT"};
             if(n==stop)return {n,'!',"X"};
             int k=action(n);
             if(k<0)return {n,0,nullptr,false,true};
             char shortcut=n==noteFor(k)?char(std::toupper(keys[k])):0;
-            return {n,shortcut,k>=strokes?"P":marks[k],k>=strokes,false,active(k),k==current};
-        });
+            return {n,shortcut,k>=strokes?"P":marks[k],k>=strokes,false,active(k),k==current,0};
+        },panel.book(),panel.keyEditor.note,panel.selected);
     }
 public:
 #ifdef SURCO_PORTABLE_UI
@@ -329,7 +341,13 @@ public:
             text(r.cx(),r.cy()+4,kits[i].name,12,on?bg:ink,1,true);
         }
         g.button(panic,"Stop   /   Space");
-        if(panel.menu<0){stage();controls();}
+        if(panel.menu<0){
+            stage();
+            if(panel.keyEditor.open())panel.keyEditor.paint(g,panel.input,panel.book());
+            else if(panel.pose.surface&&panel.pointPad.open)
+                panel.pointPad.paint(g,panel.input,panel.pointData(),true);
+            else controls();
+        }
         triggers();menu();
 #ifndef SURCO_PORTABLE_UI
         cairo_restore(c);

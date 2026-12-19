@@ -6,12 +6,48 @@ Drag a wooden stick along a Cuban gourd, reverse direction on a metal güira or 
 
 ![Surco with Cuban Gourd and its wooden scraper](Screenshots/Surco.png)
 
+## Execution profiles
+
+Click the small rectangle above a key to edit it without playing it. Scroll to reach any MIDI note from 0 to 127. The color at the tip matches the destination in the instrument selector. Play the key itself to audition the result.
+
+**Studio** starts with the live controls. **Rock**, **Cha-cha**, **Salsa** and **Timba** each suggest a different fingering for C2–B2 (MIDI 36–47). They are editable maps. You supply the rhythm. Changing an assignment affects only the current layout.
+
+Choose a stroke, its pressure and its speed. X places the stroke along the scraper. Y sets lateral placement on instruments that support Surface mode. Try **Cha-cha** on C2 and D2 for long down and up strokes, then G2 for a short stroke.
+
+- Select a destination or execution with the arrows to assign it, or click **Assign** to accept the displayed pair. **Silence** disables a key. **Default** restores that layout's original behavior for the key.
+- Slots 01–08 start with factory executions. Edits affect every key using that execution, even in another layout. **Copy** assigns a free slot from 09–16 to the selected key for independent editing. **Rename** accepts up to 12 printable ASCII characters. Press Enter to save. Click **Reset** twice to restore the shared execution.
+- On **Position**, drag the point or set each coordinate from 0 to 127. Choose an ellipse or rectangle, adjust the two radii independently and rotate the area. Zero fixes an axis before rotation. Both radii at zero disable position variation. Each note adds the channel's signed movement to the offset, then samples within both the area and the playable bounds.
+
+### MIDI input for assigned keys
+
+| Mode | X | Y |
+| --- | --- | --- |
+| Switches (default) | CC102, negative if CC112 ≥ 64 | CC103, negative if CC113 ≥ 64 |
+| Bipolar | CC102 − 64 | CC103 − 64 |
+| Separate | CC102 − CC112 | CC103 − CC113 |
+
+Select the mode on **MIDI input**. It applies to every layout in the instance. CC121 resets movement on that channel. The host saves the maps and profiles with the project. Standalone saves the layout and execution bank in execution-v1.txt under the app preferences on exit.
+
+## Playing controls
+
+Use Gesture, X, Speed and Pressure to the left of the piano. X controls the center of the stroke. In Surface mode Y takes the place of Speed. Click the gesture name to audition. Humanize retains the coupled path, timing and force differences of earlier presets. Set it to zero to hear individual rings in isolation.
+
+Drag the amber center up or down to change a value. Drag the teal outer ring to change its variation, or click either number to type. At 0% the ring is off. A depth of 25% on a 0–100 control allows 60 to range from 35 to 85. The engine picks a new value for each strike or movement and leaves the knob at its base setting.
+
+### Surface point
+
+On a supported profile, choose Surface and drag the amber point beside the piano. Click X or Y to type a coordinate. The arrow opens a larger view with separate sliders for X and Y variation. Click either teal percentage to type it or its badge to assign a controller. Right-click the pad to center it. Right-click a slider to reset that axis.
+
+Choose the ellipse for a rounded area or the rectangle for independent X and Y movement. The teal area stays within the current surface. Set one slider to zero to move along a line, or both to zero to repeat the same target. Set Humanize to zero to isolate the target from the scrape’s natural path variation.
+
+![Expanded XY control with a 25% horizontal and 35% vertical radius](Screenshots/SurfacePoint.png)
+
 ## Play a first phrase
 
 Start with **Cuban** and play **Q** on beat one, **R** on beat two and **E** on the following offbeat. Repeat over beats three and four, or hold **Z**. Change to **Merengue** and hold **V**. Turn up Damping to hear the shell recede. For a different attack, change Matched to Wire brush.
 
 - Drag the ridges to play at your own speed. Reverse mid-stroke, or pause and let the sound die away. Tap either rim for a knock. Right-drag to orbit and use the wheel to zoom.
-- Switch off Motion for a still model. Switch off 3D for a [flat playable strip](Screenshots/Strip.png). Drag the piano horizontally to scroll. Drag knobs vertically and right-click a knob to restore its default. Click a value to type, Enter to commit or Escape to cancel. The teal switch bypasses variation and restores its previous depth.
+- Switch off Motion for a still model. Switch off 3D for a [flat playable strip](Screenshots/Strip.png). Drag the piano horizontally to scroll. Drag knobs vertically and right-click a knob to restore its default. Click a value to type, Enter to commit or Escape to cancel. Set a ring to 0% to turn it off.
 - The six shortcuts at the top select bodies. The [instrument menu](Screenshots/Profiles.png) has all twelve. Selecting a body keeps your other settings. Matched picks a tool for the new body.
 - **Space** or MIDI **35** silences both the scrape and the room. Only one tool moves at a time. A new gesture takes over, and the shell continues to vibrate between strokes.
 
@@ -19,7 +55,7 @@ Start with **Cuban** and play **Q** on beat one, **R** on beat two and **E** on 
 
 ![Guicharo in Surface mode, with three loaded rake tips and the path of the last scrape](Screenshots/Surface.png)
 
-**Classic** opens with the original sound. Choose **Cuban** or **Boricua** and switch to **Surface** above the model. Turn Variation off for a repeatable path. Drag across the ribs for the rhythm and move toward either shoulder for a change in the ringing tone. Try a return stroke along the middle. You can also steer a keyboard stroke or a running groove.
+**Classic** opens with the original sound. Choose **Cuban** or **Boricua** and switch to **Surface** above the model. Set Humanize and the variation rings to zero for a repeatable path. Drag across the ribs for the rhythm and move toward either shoulder for a change in the ringing tone. Try a return stroke along the middle. You can also steer a keyboard stroke or a running groove.
 
 On **Guicharo** (Boricua), hold **Z** and turn **Wrist lean** slowly from the center to either extreme. The matched rake goes from five loaded tips to three. Watch the teal tips and listen for the gaps between clicks. A single stick has no lean control. The other ten instruments keep Classic behavior, even if Surface is selected when changing profile.
 

@@ -16,7 +16,7 @@ Open **Mic + FX** in the upper left of the viewport. The two microphones share o
 
 Start at the same distance and angle when comparing models. Turn a knob by dragging vertically or click its number, type a value and press Enter. Use **Bypass FX** to compare processing while keeping the mic and the existing room sound.
 
-Low cut, tone and compression operate on each source with shared settings. Reverb adds a stereo tail with adjustable decay. Echo has time in milliseconds and feedback. Both returns start at zero. In Multi, listen to the Room output for the returns. The new controls are available for host automation.
+Low cut, tone and compression operate on each source with shared settings. Reverb adds a stereo tail with adjustable decay. Echo has time in milliseconds and feedback. Both returns start at zero. In either split mode, listen to the Room output for the returns. The new controls are available for host automation.
 
 In 3D, drag the middle mouse button to orbit, hold Shift while dragging it to pan, and use Ctrl with the middle button or the wheel to zoom. Home resets the view when the editor has keyboard focus. Left and right buttons retain the playing gestures.
 
@@ -155,7 +155,7 @@ To compare profiles without a DAW, run `python3 Demos/listen.py` from the reposi
 
 Choose the Debian package or Linux VST3 ZIP, the Windows x64 setup program or the universal Mac disk image. The installers let you choose your VST3 folder. The Mac binaries use ad hoc signing.
 
-On Linux, extract the two bundles from the VST3 ZIP into `~/.vst3` or use the Debian package. Extract the portable tarball as a unit and run `Surco/Surco`. In your DAW, load **Surco** on an instrument track for stereo. **Surco Multi** has three separate stereo buses. Route Body 1–2, Scraper 3–4 and Room 5–6 to the mixer to hear the full instrument.
+On Linux, extract the two bundles from the VST3 ZIP into `~/.vst3` or use the Debian package. Extract the portable tarball as a unit and run `Surco/Surco`. In your DAW, load **Surco** on an instrument track for stereo. **Surco Multi** uses three stereo buses in By instrument mode. Route Body 1–2, Scraper 3–4 and Room 5–6 to the mixer to hear the full instrument.
 
 ## Build and verify
 
@@ -173,3 +173,11 @@ python3 scripts/check-vst3.py bin
 The [workflow](.github/workflows/release.yml) runs the full packaging build. The optional host test uses Python with NumPy, mido and pedalboard. Run `python3 Source/tests/host.py bin/Surco.vst3 --demo` to render the gourd and `python3 Demos/compare.py bin/Surco.vst3` for all profiles.
 
 [Physical model and references](docs/Model.md) · [Reference measurements](docs/Measurements.md) · [Verification](docs/Verification.md) · [MIT license](LICENSE)
+
+## Modeling and capture
+
+Open **Model + I/O** next to **Mic + FX**. Friction, lift and grip control the short ridge impacts. No additional sympathetic, persistence, damper or independent hand layer is applied to the single tool.
+
+**Surco Multi** starts on **One mix**. Only the first stereo pair sounds. In Outputs, click the route to switch to **By instrument** for the existing part pairs and Room on pair 3, or **By mic** to add the B capsules on pairs 4–5. The Multi build exposes 5 pairs. Enable the corresponding returns in your DAW and try the Live stage preset to activate both pickups. Use By instrument when reopening a project that used the previous split layout.
+
+See the [model controls, supported features and WAV import guide](https://github.com/lambdawalker/physical-modeling.pulso.common/blob/bae2f94de1e07d643bd9c2408ab6ec8517ee1a11/docs/Modeling.md).

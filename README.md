@@ -38,6 +38,8 @@ Click a CC badge and enter a number from 0 to 119. An explicit assignment takes 
 
 ## Listen across materials
 
+To compare profiles without a DAW, run `python3 Demos/listen.py` from the repository root. Open `Downloads/Surco-Listening-Guide.html` in a browser. The file includes all 13 clips. Press a waveform to listen or Escape to stop.
+
 ![Steel güira and multi-tine scraper](Screenshots/Merengue.png)
 
 [Profiles.wav](Demos/Profiles.wav) plays the same two-second phrase through each profile with room and gesture variation off. Each entry starts at the indicated second.
@@ -51,7 +53,7 @@ Click a CC badge and enter a number from 0 to 119. An explicit assignment takes 
 
 ## Install
 
-Open a successful [Actions run](https://github.com/lambdawalker/physical-modeling.pulso.scrapers/actions/workflows/release.yml) and sign in to download its artifacts. The **surco-packages** archive contains the Linux and Windows installers, Linux VST3 ZIP and portable desktop apps. **surco-macos-installer** contains the Mac disk image with both universal plug-ins and the app. The installers let you choose your VST3 folder. A version tag creates a [GitHub release](https://github.com/lambdawalker/physical-modeling.pulso.scrapers/releases). The Mac binaries use ad hoc signing.
+Open the [verified 1.0.0 Actions run](https://github.com/lambdawalker/physical-modeling.pulso.scrapers/actions/runs/50416456804) and sign in to download its artifacts. The [surco-packages archive](https://github.com/lambdawalker/physical-modeling.pulso.scrapers/actions/runs/50416456804/artifacts/17278324270) contains the Linux and Windows installers, Linux VST3 ZIP and portable desktop apps. [surco-macos-installer](https://github.com/lambdawalker/physical-modeling.pulso.scrapers/actions/runs/50416456804/artifacts/17278659882) contains the Mac disk image with both universal plug-ins and the app. The installers let you choose your VST3 folder. A version tag creates a [GitHub release](https://github.com/lambdawalker/physical-modeling.pulso.scrapers/releases). The Mac binaries use ad hoc signing.
 
 On Linux, extract the two bundles from the VST3 ZIP into `~/.vst3` or use the Debian package. Extract the portable tarball as a unit and run `Surco/Surco`. In your DAW, load **Surco** on an instrument track for stereo. **Surco Multi** has three separate stereo buses. Route Body 1–2, Scraper 3–4 and Room 5–6 to the mixer to hear the full instrument.
 

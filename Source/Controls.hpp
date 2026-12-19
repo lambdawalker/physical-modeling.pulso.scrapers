@@ -32,7 +32,7 @@ constexpr const char* padName(int i) {return i<strokes?strokeNames[i]:grooves[i-
 enum ParameterId {
     Pitch, Ridges, Grip, Center, Pressure, Speed, Travel, Angle,
     Body, Rasp, Pan, Variation, Division, Tempo, Room, Master,
-    Model, Tool, Position, count, Gesture=count, Motion, total
+    Model, Tool, Position, count, Gesture=count, Motion, mapStart, total=mapStart+Model
 };
 constexpr const char* tools[]={"Matched","Wood stick","Steel comb","Wire brush","Nylon pick"};
 constexpr const char* divisions[]={"1/8","1/8 T","1/16","1/16 T","1/32"};
@@ -55,7 +55,15 @@ constexpr Spec specs[]={
     {"Scrape position","position","%",0,100,50},
     {"Gesture","gesture","",0,16777215,0}, {"Movement","movement","",0,16777215,0}
 };
-static_assert(std::size(specs)==total && std::size(strokeNames)==strokes && sizeof(keys)==pads+1);
+static_assert(std::size(specs)==mapStart && std::size(strokeNames)==strokes && sizeof(keys)==pads+1);
+// Route codes 1..120 represent CC0..119. Zero restores the default.
+using Routes=std::array<int,Model>;
+inline int controller(const Routes& routes,int i) {
+    if(routes[i]) return routes[i]-1;
+    int cc=i==Pressure?20:i==Speed?21:i==Grip?22:i==Travel?23:-1;
+    if(cc>=0) for(int code:routes) if(code==cc+1) return -1;
+    return cc;
+}
 using Patch=std::array<float,count>;
 constexpr Patch defaults=[] {
     Patch p{};
@@ -78,6 +86,7 @@ constexpr int prongs(const Patch& p) {
     return p[Tool]==0 ? profiles[int(p[Model])].tines : teeth[int(p[Tool])];
 }
 inline float clean(unsigned i,float v) {
+    if(i>=mapStart) return std::isfinite(v)?std::clamp(std::round(v),0.f,120.f):0;
     const auto& s=specs[i];
     v=std::isfinite(v)?std::clamp(v,s.lo,s.hi):s.initial;
     return discrete(i) || i==Tempo?std::round(v):v;

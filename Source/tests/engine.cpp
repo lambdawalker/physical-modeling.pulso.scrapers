@@ -84,6 +84,25 @@ void checkControls() {
         synth->set(i,1e7f);
         assert(synth->get(i)==specs[i].hi);
     }
+    auto route=std::make_unique<Engine>();
+    route->patch=dry;
+    route->set(mapStart+Pan,21);
+    assert(route->get(mapStart+Pan)==21);
+    Take t(20000);
+    float* out[]={t.data[0].data(),t.data[1].data()};
+    Event pan[]={cc(0,20,0),hit(3000,36)};
+    route->render(out,20000,pan,2,48000);
+    assert(t.energy(0)>1 && !t.energy(1,5000));
+    route->set(mapStart+Pan,0);
+    route->render(out,20000,pan,2,48000);
+    assert(t.energy(0)>0 && t.energy(0,6000)==t.energy(1,6000));
+    route->set(mapStart+Tempo,2);
+    Event ctrl[]={cc(0,1,10),cc(3000,1,90)};
+    route->activate();route->render(out,20000,ctrl,2,48000);
+    assert(!t.energy(0));
+    route->set(mapStart+Tempo,0);
+    route->render(out,20000,ctrl,2,48000);
+    assert(t.energy(0)>1);
     std::puts("Control response, GM, velocity, CC reset and sample-accurate panic passed");
 }
 void manualScrape() {

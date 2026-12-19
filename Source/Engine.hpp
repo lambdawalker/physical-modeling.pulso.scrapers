@@ -16,9 +16,9 @@ class Engine {
     unsigned clock=0, serial=0;
     int key=-1,channel=-1,cursor=0;
     float gesture=0,movement=0;
-    int overrides[4]={-1,-1,-1,-1};
-    static constexpr int controllers[]={Pressure,Speed,Grip,Travel};
-    void configure() {voice.configure(patch,current[Pitch]);}
+    Routes routes{},overrides{};
+    double hostBpm=120;
+    void configure() {voice.configure(target,current[Pitch]);}
     void resetSound() {
         key=-1;
         voice.reset(rate);
@@ -60,28 +60,39 @@ class Engine {
         next+=interval;
     }
     void updateOverrides() {
-        for(int i=0;i<4;++i) {
-            auto j=controllers[i];
-            target[j]=overrides[i]<0?patch[j]:specs[j].lo+(specs[j].hi-specs[j].lo)*(overrides[i]/127.f);
+        for(int i=0;i<Model;++i) {
+            const auto& s=specs[i];
+            target[i]=overrides[i]?clean(i,s.lo+(overrides[i]-1)*((s.hi-s.lo)/127.f)):patch[i];
+        }
+        target[Master]=float(std::pow(10.,target[Master]*.05));
+        beat=rate*60/(target[Tempo]>=40?target[Tempo]:hostBpm);
+        if(key>=0 && key!=manual) {
+            double step=beat/(key==first+Roll?stepsPerBeat[int(target[Division])]:4);
+            if(step!=interval) {next*=step/interval;interval=step;}
         }
     }
     void message(const uint8_t* data) {
         int status=data[0]&240,ch=data[0]&15,k=data[1],value=data[2];
         if(k>127 || value>127) return;
         if(status==0xb0) {
+            if(k==120 || k==123) {resetSound();return;}
+            if(k==121) {
+                overrides.fill(0);
+                if(key==-2) {key=-1;voice.lift();}
+            } else if(k<120) {
+                for(int i=0;i<Model;++i) if(controller(routes,i)==k) {
+                    overrides[i]=value+1;updateOverrides();
+                    if(i==Ridges) configure();
+                    return;
+                }
+            }
             if(k==1) {
                 double pos=value/127.;
                 if(key!=-2 || ch!=channel) {
                     key=-2; channel=ch; voice.touch(pos,.85); report(Down,manualPad);
                 } else voice.slide(pos);
             }
-            if(k>=20 && k<=23) overrides[k-20]=value;
-            if(k==121) {
-                for(auto& x:overrides) x=-1;
-                if(key==-2) {key=-1;voice.lift();}
-            }
-            if(k==120 || k==123) resetSound();
-            updateOverrides();
+            if(k==121) {updateOverrides();configure();}
             return;
         }
         if(status!=0x90 && status!=0x80) return;
@@ -99,7 +110,7 @@ class Engine {
             voice.touch(patch[Position]*.01,velocity);key=k;report(Down,manualPad);
         } else if(isRoll(k)) {
             key=k;cursor=0;next=0;
-            interval=beat/(n==Roll?stepsPerBeat[int(patch[Division])]:4);
+            interval=beat/(n==Roll?stepsPerBeat[int(target[Division])]:4);
         } else excite(n,n,velocity);
     }
     static float limit(double x) {
@@ -108,11 +119,24 @@ class Engine {
     }
 public:
     Patch patch=defaults;
-    float get(unsigned i) const {return i<count?patch[i]:i==Gesture?gesture:i==Motion?movement:0;}
+    float get(unsigned i) const {
+        if(i>=mapStart) return i<total?routes[i-mapStart]:0;
+        return i<count?patch[i]:i==Gesture?gesture:movement;
+    }
     void set(unsigned i,float value) {
+        if(i>=mapStart && i<total) {
+            int code=int(clean(i,value));
+            if(routes[i-mapStart]!=code) {
+                auto old=routes;
+                routes[i-mapStart]=code;
+                for(int j=0;j<Model;++j) if(controller(old,j)!=controller(routes,j)) overrides[j]=0;
+                if(code==2 && key==-2) endRolls();
+            }
+            return;
+        }
         if(i>=count) return;
         patch[i]=clean(i,value);
-        for(int j=0;j<4;++j) if(int(i)==controllers[j]) overrides[j]=-1;
+        if(i<Model) overrides[i]=0;
     }
     void activate() {rate=0;}
     void endRolls() {key=-1;voice.lift();}
@@ -123,21 +147,15 @@ public:
         if(!outputs || !outputs[0] || !outputs[1] || (multi && !buses.valid())) return;
         if(!std::isfinite(sr)||sr<8000||sr>768000) {for(auto* p:buses.buffers) std::fill_n(p,frames,0.f);return;}
         target=patch;
-        target[Master]=float(std::pow(10.,patch[Master]*.05));
-        if(patch[Tempo]>=40) bpm=patch[Tempo];
-        if(!std::isfinite(bpm)||bpm<=0) bpm=120;
-        beat=sr*60/std::clamp(bpm,25.,320.);
+        hostBpm=std::isfinite(bpm)&&bpm>0?std::clamp(bpm,25.,320.):120;
         if(rate!=sr) {
             rate=sr; smooth=1-std::exp(-250/rate);
+            key=-1;serial=0;overrides.fill(0);
+            updateOverrides();
             std::copy(target.begin(),target.end(),current.begin());
-            serial=0; for(auto& x:overrides) x=-1;
             resetSound();
-        } else if(key>=0 && key!=manual) {
-            double step=beat/(key==first+Roll?stepsPerBeat[int(patch[Division])]:4);
-            next*=step/interval;interval=step;
-        }
+        } else updateOverrides();
         if(key==manual) voice.slide(patch[Position]*.01);
-        updateOverrides();
         configure();
         unsigned e=0;
         for(unsigned i=0;i<frames;++i) {

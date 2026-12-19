@@ -19,9 +19,12 @@ Hold K or a groove key to repeat. Tempo Auto follows the host, with
 120 BPM as the fallback. Space or MIDI 35 stops the tool and room.
 Right-drag to rotate. Wheel to zoom. Click the rim for a knock.
 Turn 3D off to play the flat strip. Drag the piano to scroll. Drag
-knobs vertically. Right-click a control to reset it.
+knobs vertically. Right-click a knob to reset it. Click a value to type
+a number, Enter to commit or Escape to cancel. Click a CC number to type
+0–119 or use Delete to restore the factory route. The vertical switch
+bypasses variation and restores its previous depth.
 
-In a host, CC1 moves the scraper. Also try holding MIDI 60 and writing
+In a host, CC1 normally moves the scraper. Also try holding MIDI 60 and writing
 Scrape position automation. CC20 pressure, CC21 speed, CC22 damping,
 CC23 length, CC121 returns to panel control. GM 73 short, 74 long.
 Surco mixes to stereo. Surco Multi has separate stereo outputs for

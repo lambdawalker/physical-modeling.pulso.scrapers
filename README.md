@@ -11,7 +11,7 @@ Drag a wooden stick along a Cuban gourd, reverse direction on a metal güira or 
 Start with **Cuban** and play **Q** on beat one, **R** on beat two and **E** on the following offbeat. Repeat over beats three and four, or hold **Z**. Change to **Merengue** and hold **V**. Turn up Damping to hear the shell recede. For a different attack, change Matched to Wire brush.
 
 - Drag the ridges to play at your own speed. Reverse mid-stroke, or pause and let the sound die away. Tap either rim for a knock. Right-drag to orbit and use the wheel to zoom.
-- Switch off Motion for a still model. Switch off 3D for a [flat playable strip](Screenshots/Strip.png). Drag the piano horizontally to scroll. Drag knobs vertically and right-click a control to restore its default.
+- Switch off Motion for a still model. Switch off 3D for a [flat playable strip](Screenshots/Strip.png). Drag the piano horizontally to scroll. Drag knobs vertically and right-click a knob to restore its default. Click a value to type, Enter to commit or Escape to cancel. The teal switch bypasses variation and restores its previous depth.
 - The six shortcuts at the top select bodies. The [instrument menu](Screenshots/Profiles.png) has all twelve. Selecting a body keeps your other settings. Matched picks a tool for the new body.
 - **Space** or MIDI **35** silences both the scrape and the room. Only one tool moves at a time. A new gesture takes over, and the shell continues to vibrate between strokes.
 
@@ -33,6 +33,8 @@ Start with **Cuban** and play **Q** on beat one, **R** on beat two and **E** on 
 One-shots complete after note-off. Release a loop key to finish the current stroke. Roll rate sets the subdivision of K. The five grooves are original one-bar phrases in 4/4. They start on the incoming note and follow tempo changes. Auto uses host BPM or 120 BPM in the app. Turn Tempo up to override it.
 
 **CC1** moves the scraper directly. The first value places it silently. Subsequent changes play along the surface. **CC20** controls pressure, **CC21** speed, **CC22** damping and **CC23** length. Pressure and damping move during a stroke. Speed and length set the next stroke. Move the corresponding control to resume automation, or send CC121 to reset controller overrides. CC120 and CC123 stop all sound.
+
+Click a CC badge and enter a number from 0 to 119. An explicit assignment takes priority over the factory mapping, including CC1. Click the badge and press Delete to restore the original routing. DAW sessions retain the assignments. The arrows beside the instrument step through profiles by name. The articulation arrows select a gesture to audition by clicking its name.
 
 ## Listen across materials
 

@@ -300,7 +300,10 @@ public:
                 pointPad.open=false;
                 return -1;
             }
-            if(keyEditor.down(x,y,right,input,book(),write))return -1;
+            if(keyEditor.open()&&pose.threeD&&!pose.surface&&viewport.contains(x,y))return -1;
+            bool viewControl=std::any_of(std::begin(views),std::end(views),[&](Rect r){return r.contains(x,y);});
+            viewControl|=modes[0].contains(x,y)||modes[1].contains(x,y);
+            if(keyEditor.down(x,y,right,input,book(),write,viewControl))return -1;
         }
         if (panic.contains(x,y)) {menu=-1;return uiStop;}
         if(menu>=0) {

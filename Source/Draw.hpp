@@ -76,6 +76,13 @@ class Draw {
     struct Brush final : theme::Brush {
         Draw& owner;
         explicit Brush(Draw& d):owner(d){}
+        void tint(Rect r,unsigned rgb,int opacity)override{
+#ifdef SURCO_PORTABLE_UI
+            owner.c.tintRect(r,rgb,opacity);
+#else
+            owner.box(r,rgb,0,opacity/255.);
+#endif
+        }
         void fill(Rect r,unsigned rgb,int radius)override{
             if(r.w>0&&r.h>0)owner.box(r,rgb,std::min(radius,std::min(r.w,r.h)/2));
         }
@@ -250,6 +257,14 @@ class Draw {
             }
             text(330,387,"Drag across the ridges to play",15,ink,1,true);
         }
+        if(pose.threeD&&panel.keyEditor.open()){
+            if(pose.surface){
+                panel.keyEditor.legend(g,panel.book(),443);
+                g.text(32,477,"Drag on the ridges   /   MMB orbit   /   Shift + MMB pan   /   Wheel zoom",muted,pm::ui::regular);
+            }else g.center({28,422,604,64},supportsSurface(int(panel.values[Model]))?
+                "Enable Surface to place the scrape on the model.":"3D placement is available on gourd models.",muted);
+            return;
+        }
         if(pose.surface) {surfaceControls();return;}
         auto f=panel.flash;
         double a=f.intensity(now,.82);
@@ -343,7 +358,20 @@ public:
         g.button(panic,"Stop   /   Space");
         if(panel.menu<0){
             stage();
-            if(panel.keyEditor.open())panel.keyEditor.paint(g,panel.input,panel.book());
+            if(panel.keyEditor.open()){
+                auto& editor=panel.keyEditor;
+                if(panel.pose.threeD&&panel.pose.surface){
+                    editor.project(g,viewport,panel.book(),[&](auto& guide,pm::play::Kind){
+                        const auto& mesh=panel.scene.body();
+                        guide.raster(mesh.triangles,mesh.bodyEnd,[&](pm::ui::Hit h)->pm::ui::ExecutionSurface::Point{
+                            art::Point p;
+                            if(!mesh.locate(h.first,h.u,h.v,p))return {};
+                            return {127*p.along,guide.bipolar(p.side),0};
+                        });
+                    });
+                }else editor.guide.clear();
+                editor.paint(g,panel.input,panel.book());
+            }
             else if(panel.pose.surface&&panel.pointPad.open)
                 panel.pointPad.paint(g,panel.input,panel.pointData(),true);
             else controls();

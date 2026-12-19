@@ -151,7 +151,9 @@ To compare profiles without a DAW, run `python3 Demos/listen.py` from the reposi
 
 ## Install
 
-Open the [verified 1.0.0 Actions run](https://github.com/lambdawalker/physical-modeling.pulso.scrapers/actions/runs/50423853492) and sign in to download its artifacts. The [surco-packages archive](https://github.com/lambdawalker/physical-modeling.pulso.scrapers/actions/runs/50423853492/artifacts/17283685324) contains the Linux and Windows installers, Linux VST3 ZIP and portable desktop apps. [surco-macos-installer](https://github.com/lambdawalker/physical-modeling.pulso.scrapers/actions/runs/50423853492/artifacts/17282258999) contains the Mac disk image with both universal plug-ins and the app. The installers let you choose your VST3 folder. A version tag creates a [GitHub release](https://github.com/lambdawalker/physical-modeling.pulso.scrapers/releases). The Mac binaries use ad hoc signing.
+[Download Surco 1.1.0](https://github.com/lambdawalker/physical-modeling.pulso.scrapers/releases/tag/v1.1.0) for Linux, Windows or macOS. The release includes `SHA256SUMS` for package verification.
+
+Choose the Debian package or Linux VST3 ZIP, the Windows x64 setup program or the universal Mac disk image. The installers let you choose your VST3 folder. The Mac binaries use ad hoc signing.
 
 On Linux, extract the two bundles from the VST3 ZIP into `~/.vst3` or use the Debian package. Extract the portable tarball as a unit and run `Surco/Surco`. In your DAW, load **Surco** on an instrument track for stereo. **Surco Multi** has three separate stereo buses. Route Body 1–2, Scraper 3–4 and Room 5–6 to the mixer to hear the full instrument.
 

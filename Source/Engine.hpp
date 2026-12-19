@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #pragma once
+#include "vendor/pulso/common/include/pm/dsp/studio.hpp"
 #include <atomic>
 #include "Scrape.hpp"
 #include <pm/audio/outputs.hpp>
@@ -37,6 +38,7 @@ class Engine {
         configure();
     }
     void resetSound() {
+        studio.clear();studio.prepareAll(rate);
         for(int d=0;d<1;++d)offset[d].reset(d);
         key=heldStroke=-1;
         voice.reset(rate);
@@ -171,6 +173,7 @@ class Engine {
         return float(a<=.75?x:std::copysign(1-.25/(1+4*(a-.75)),x));
     }
 public:
+    pm::dsp::studio::Rack<2> studio{.79,.59,1.83};
     Patch patch=defaults;
     float get(unsigned i) const {
         if(i>=Executions::first)return i<total?executionData[i]:0;
@@ -252,6 +255,7 @@ public:
             break;
         case uiLift:if(key==manual&&trigger<0)endRolls();break;
         }
+        studio.prepareAll(rate);
         unsigned e=0;
         for(unsigned i=0;i<frames;++i) {
             while(e<size && events[e].frame<=i) {
@@ -280,6 +284,7 @@ public:
             double l=0,r=0,send=0;
             for(int d=0;d<2;++d) {
                 double x=dry[d]*live(0,Body+d)*.019;
+                x=studio.process(d,x);
                 double a=x*std::sqrt(.5-.5*pan),b=x*std::sqrt(.5+.5*pan);
                 send+=x;
                 if(multi) {
@@ -289,6 +294,7 @@ public:
             }
             double wl,wr;
             room.tick(float(send*current[Room]*.006),wl,wr,rate);
+            studio.wet.add(send,wl,wr);
             auto pair=multi?buses.wet():buses.voice(0);
             pair.left[i]=limit((l+wl)*current[Master]);
             pair.right[i]=limit((r+wr)*current[Master]);

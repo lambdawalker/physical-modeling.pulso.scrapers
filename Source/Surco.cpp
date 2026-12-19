@@ -6,11 +6,12 @@
 START_NAMESPACE_DISTRHO
 using namespace surco;
 class Surco final : public Plugin {
+    static constexpr unsigned fxStart=total;
     Engine engine;
     bool running=false;
     pm::midi::EventOrder<MidiEvent> midi;
 public:
-    Surco(): Plugin(total,0,0) {}
+    Surco(): Plugin(fxStart+pm::dsp::studio::count,0,0) {}
     void setState(const char* key,const char* value) override {
         if(std::strcmp(key,"stopPlayback")==0){engine.uiCommand.store(uiStop);return;}
         if(std::strcmp(key,"touchSurface")==0)engine.uiCommand.store(value[0]=='1'?uiTouch:uiLift);
@@ -32,6 +33,12 @@ public:
     }
 #endif
     void initParameter(uint32_t i, Parameter& p) override {
+        if(i>=fxStart){
+            auto& control=p;
+            unsigned field=i-fxStart;
+#include "vendor/pulso/common/include/pm/dsp/studio_parameter.inc"
+            return;
+        }
         auto& executionParam=p;
 #include <pm/play/parameter.inc>
         if(i==pointShape){
@@ -79,8 +86,12 @@ public:
         }
         p.ranges.min=s.lo; p.ranges.max=s.hi; p.ranges.def=s.initial;
     }
-    float getParameterValue(uint32_t i) const override { return engine.get(i); }
-    void setParameterValue(uint32_t i, float v) override { engine.set(i,v); }
+    float getParameterValue(uint32_t i) const override {
+        if(i>=fxStart)return engine.studio.get(i-fxStart);
+        return engine.get(i); }
+    void setParameterValue(uint32_t i, float v) override {
+        if(i>=fxStart){engine.studio.set(i-fxStart,v);return;}
+        engine.set(i,v); }
     void activate() override { running=false; engine.activate(); }
     void run(const float**, float** out, uint32_t frames, const MidiEvent* events, uint32_t size) override {
         auto& time=getTimePosition();

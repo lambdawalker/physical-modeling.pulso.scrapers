@@ -136,7 +136,7 @@ The [articulation comparison](docs/Articulations.md) covers the A/B clips, MIDI 
 
 ## Listen across materials
 
-To compare profiles without a DAW, run `python3 Demos/listen.py` from the repository root. Open `Downloads/Surco-Listening-Guide.html` in a browser. The 25 clips include six before-and-after pairs. Press a waveform to listen or Escape to stop.
+To compare profiles without a DAW, run `uv run Demos/listen.py` from the repository root. Open `Downloads/Surco-Listening-Guide.html` in a browser. The 25 clips include six before-and-after pairs. Press a waveform to listen or Escape to stop.
 
 ![Steel güira and multi-tine scraper](Screenshots/Merengue.png)
 
@@ -159,6 +159,8 @@ On Linux, extract the two bundles from the VST3 ZIP into `~/.vst3` or use the De
 
 ## Build and verify
 
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/) for the Python tools. Run scripts with `uv run`. The first run can download the interpreter and dependencies declared in each script.
+
 Clone recursively. The [Common](https://github.com/lambdawalker/physical-modeling.pulso.common) and [Art](https://github.com/lambdawalker/physical-modeling.pulso.art) libraries are pinned in the repository. On Linux use a C++20 compiler, GNU Make, pkg-config, Cairo, X11 and SDL2 development packages.
 
 ```sh
@@ -167,10 +169,10 @@ make -C Source -j2 vst3
 make -C Source -j2 MULTI=1 vst3
 Source/standalone/build.sh linux
 scripts/test.sh
-python3 scripts/check-vst3.py bin
+uv run scripts/check-vst3.py bin
 ```
 
-The [workflow](.github/workflows/release.yml) runs the full packaging build. The optional host test uses Python with NumPy, mido and pedalboard. Run `python3 Source/tests/host.py bin/Surco.vst3 --demo` to render the gourd and `python3 Demos/compare.py bin/Surco.vst3` for all profiles.
+The [workflow](.github/workflows/release.yml) runs the full packaging build. The optional host test uses uv to load NumPy, mido and Pedalboard. Run `uv run Source/tests/host.py bin/Surco.vst3 --demo` to render the gourd and `uv run Demos/compare.py bin/Surco.vst3` for all profiles.
 
 [Physical model and references](docs/Model.md) · [Reference measurements](docs/Measurements.md) · [Verification](docs/Verification.md) · [MIT license](LICENSE)
 

@@ -13,7 +13,7 @@ The four clips use the same 400 ms stroke and matched RMS level. On the gourd, l
 | 1.50 s | Guicharo, level rake | 64 | 64 | 7560 Hz | 5.94 dB |
 | 2.25 s | Guicharo, three loaded tips | 64 | 127 | 7514 Hz | 9.09 dB |
 
-To run the blind test, execute `python3 Demos/surface.py` from the repository root with a C++20 compiler, Python and NumPy. Open `Downloads/Surface/Surco-Listening-Test.html` in a browser. The page embeds the four synthesized clips. Play both choices, then identify a random repeat. Ten correct choices in twelve trials per pair is a proposed listening target. Repeat the gesture in a phrase to judge its musical value. No listener scores have been collected.
+To run the blind test, execute `uv run Demos/surface.py` from the repository root with a C++20 compiler and `uv`. Open `Downloads/Surface/Surco-Listening-Test.html` in a browser. The page embeds the four synthesized clips. Play both choices, then identify a random repeat. Ten correct choices in twelve trials per pair is a proposed listening target. Repeat the gesture in a phrase to judge its musical value. No listener scores have been collected.
 
 ## What drives the sound
 

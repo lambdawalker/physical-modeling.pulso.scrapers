@@ -17,7 +17,7 @@ The first three seconds of each pair use Surco `c26d102`. The next three use `04
 | 24 s | 27 s | Notes held for 15, 100, 300 and 930 ms with CC24 enabled |
 | 30 s | 33 s | Matched, wood stick, steel comb, wire brush and nylon on the same shell |
 
-Use `python3 Demos/listen.py` for separate A/B buttons. [The render script](../Demos/articulations.py) also accepts the two VST3 bundle paths, earlier build first. The five-tool phrase tests Surco's own choices. The reference player provides no labeled recording for each of those five implements.
+Use `uv run Demos/listen.py` for separate A/B buttons. [The render script](../Demos/articulations.py) also accepts the two VST3 bundle paths, earlier build first. The five-tool phrase tests Surco's own choices. The reference player provides no labeled recording for each of those five implements.
 
 ## What changed
 
@@ -112,7 +112,7 @@ I also decoded the [Salsa and Danzonete mixes](http://pulpoaudio.pulponet.de/?pa
 
 ## Repeat the comparison
 
-Run from a recursive checkout with C++20, Python and NumPy. The [reference table](StrokeMetrics.csv) contains only statistical summaries. Rebuilding the old engine uses the current test driver against four archived headers and the same pinned Common dependency. Each probe streams its audio to the analyzer. No reference player is required for scoring.
+Run from a recursive checkout with C++20 and `uv`. The [reference table](StrokeMetrics.csv) contains only statistical summaries. Rebuilding the old engine uses the current test driver against four archived headers and the same pinned Common dependency. Each probe streams its audio to the analyzer. No reference player is required for scoring.
 
 ```sh
 set -e
@@ -123,13 +123,13 @@ do
   headers=Source
   if [ "$version" = old ]; then headers="$work/Source"; fi
   c++ -O3 -std=c++20 -I"$headers" -ISource/vendor/pulso/common/include tools/strokes.cpp -o "$work/$version"
-  python3 tools/benchmark.py --probe "$work/$version" "$work/$version.csv"
-  python3 tools/benchmark.py --probe "$work/$version" --shallow "$work/$version-soft.csv"
+  uv run tools/benchmark.py --probe "$work/$version" "$work/$version.csv"
+  uv run tools/benchmark.py --probe "$work/$version" --shallow "$work/$version-soft.csv"
 done
-python3 tools/score.py "$work/old.csv" "$work/current.csv" "$work/old-soft.csv" "$work/current-soft.csv" --per-note
+uv run tools/score.py "$work/old.csv" "$work/current.csv" "$work/old-soft.csv" "$work/current-soft.csv" --per-note
 ```
 
-For new captures, run the eight-bus Tentacle VST3 at 48 kHz, 512 samples per block, 120 BPM, default controls and no patterns. Use MIDI channel 1. Send each event from [cases()](../tools/benchmark.py) four times consecutively, placing note-on at the start and note-off after the given hold. Sum the buses and average left and right. Store mono little-endian float32 privately, without headers. Each güiro render is 57,600 samples with a full hold of 1,000 ms. Each güira render is 96,000 samples with a full hold of 1,800 ms. Use filenames `guiro.f32` and `metal1.f32` through `metal4.f32`. Run `python3 tools/benchmark.py --captures /private/captures /private/observations.csv`. The controls, stroke choices and feature calculations are explicit in [benchmark.py](../tools/benchmark.py).
+For new captures, run the eight-bus Tentacle VST3 at 48 kHz, 512 samples per block, 120 BPM, default controls and no patterns. Use MIDI channel 1. Send each event from [cases()](../tools/benchmark.py) four times consecutively, placing note-on at the start and note-off after the given hold. Sum the buses and average left and right. Store mono little-endian float32 privately, without headers. Each güiro render is 57,600 samples with a full hold of 1,000 ms. Each güira render is 96,000 samples with a full hold of 1,800 ms. Use filenames `guiro.f32` and `metal1.f32` through `metal4.f32`. Run `uv run tools/benchmark.py --captures /private/captures /private/observations.csv`. The controls, stroke choices and feature calculations are explicit in [benchmark.py](../tools/benchmark.py).
 
 To check repeat coverage, normalize each full-length waveform to unit energy. Within each velocity group, count distinct waveforms using zero-lag correlation of 0.9999 as the duplicate threshold. For each group after the first, compare each repeat to its closest match at the previous tested velocity. A median best correlation below 0.9999 indicates a different group. First observed velocities were 12, 36, 72 and 96 for güiro, and 12, 24, 48, 72, 96 and 108 for güira.
 

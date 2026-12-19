@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 #pragma once
-#include "Controls.hpp"
+#include "Contact.hpp"
 #include <pm/dsp/resonators.hpp>
 #include <numbers>
 
@@ -63,6 +63,10 @@ class Scrape {
         double body=0, rasp=0, coupling=1;
     };
     Band modes[std::size(centers)]{};
+    Contact contactPatch;
+    bool surface=false;
+    double lateral=0;
+    std::array<double,4> azimuth{1,1,1,1};
     double rate=48000, lastPitch=-100, footprint=-1, gain=0, friction=0, decay=0, scatter=0;
     double p=.5, origin=.5, span=0, phase=0, step=0, level=0, strength=0;
     double destination=.5, edge=0, gap=0, hold=0, smooth=0;
@@ -97,8 +101,11 @@ class Scrape {
             double u=next+offset[k];
             int& i=index[k];
             // Adjacent ridges, even on a low-rate host with a very fast rake.
-            while(i<rows && u>marks[i]) sum+=1+stagger[k]*.22+.17*noise.sample(),++i;
-            while(i>0 && u<=marks[i-1]) sum+=.92-stagger[k]*.2+.17*noise.sample(),--i;
+            // Even a lifted tine advances its cursor and noise stream. On
+            // recontact it cannot replay ridges crossed while in the air.
+            double load=surface?contactPatch.loads[k]:1.;
+            while(i<rows && u>marks[i]) sum+=load*(1+stagger[k]*.22+.17*noise.sample()),++i;
+            while(i>0 && u<=marks[i-1]) sum+=load*(.92-stagger[k]*.2+.17*noise.sample()),--i;
         }
         p=next;
         return sum;
@@ -114,6 +121,8 @@ public:
         int id=int(patch[Model]),pick=int(patch[Tool]),n=ridges(patch);
         const auto& f=profiles[id];
         bool changed=model!=id;
+        bool entering=surfaceEnabled(patch) && !surface;
+        surface=surfaceEnabled(patch);
         if(changed || n!=rows || tool!=pick) {
             if(changed) {
                 for(auto& m:modes) m={};
@@ -136,6 +145,8 @@ public:
             place(p);
             decay=std::exp(-1/(rate*(.00063+.003*scatter)));
         }
+        if(surface && (entering || contactPatch.tips!=teeth))
+            orient(patch[Lateral]*.01,patch[Lean]*.01);
         // At a grazing angle multiple tines share a wider contact area.
         // Suppress the shorter spatial wavelengths in both drive paths.
         // Recompute the weights at control rate, only as the rake moves.
@@ -158,6 +169,21 @@ public:
             double x=hz/13000.;
             m.body=f.weights[j]*(1.14-.36*x);
             m.rasp=f.weights[j]*(.88+.25*x);
+        }
+    }
+    void orient(double y,double roll) {
+        contactPatch.update(teeth,roll);
+        if(lateral==y) return;
+        lateral=y;
+        // Approximate transverse mode shapes on the curved face. Alternate
+        // lobes respond differently to each shoulder. Only the next drive
+        // changes, never the pitch or the energy already in the resonators.
+        double theta=1.03*y;
+        double c=std::cos(theta),s=std::sin(theta),x=c,z=s;
+        for(int i=0;i<4;++i) {
+            azimuth[i]=.70+.30*x+(i%2?-.48:.48)*z;
+            double next=x*c-z*s;
+            z=z*c+x*s; x=next;
         }
     }
     void start(int s,double v,const Patch& a,double maxSeconds=5) {
@@ -290,6 +316,7 @@ public:
             friction+=sqr(energy*edge)*.32+contact-delayed;
             flex+=delayed;
             gap=sqr(excitation)*sqr((teeth==1?(profiles[model].shape==Shape::Resin?.44:.34):.12)+1.06*brush)*(65/rate);
+            if(surface) gap*=contactPatch.coverage;
             if(metal && edge>0) flex+=sqr(energy*edge)*2.4;
             edge=0;
             if(amount>0 || drive>0) tail=int(rate*.12);
@@ -316,6 +343,7 @@ public:
             double high=(centers[j]-6500)/8100.;
             double color=m.coupling*std::clamp(1+tilt*high,.12,1.95);
             double point=1+((j%3==1)?positionColor:-positionColor);
+            if(surface && stroke!=Knock) point*=azimuth[j%azimuth.size()];
             body+=m.body*m.shell.step((j&1?-drive:drive)*color*point,retain);
             rasp+=m.rasp*m.contact.step(force[j%6]*color,1);
         }

@@ -15,6 +15,27 @@ Start with **Cuban** and play **Q** on beat one, **R** on beat two and **E** on 
 - The six shortcuts at the top select bodies. The [instrument menu](Screenshots/Profiles.png) has all twelve. Selecting a body keeps your other settings. Matched picks a tool for the new body.
 - **Space** or MIDI **35** silences both the scrape and the room. Only one tool moves at a time. A new gesture takes over, and the shell continues to vibrate between strokes.
 
+## Play across the ridges
+
+![Guicharo in Surface mode, with three loaded rake tips and the path of the last scrape](Screenshots/Surface.png)
+
+**Classic** opens with the original sound. Choose **Cuban** or **Boricua** and switch to **Surface** above the model. Turn Variation off for a repeatable path. Drag across the ribs for the rhythm and move toward either shoulder for a change in the ringing tone. Try a return stroke along the middle. You can also steer a keyboard stroke or a running groove.
+
+On **Guicharo** (Boricua), hold **Z** and turn **Wrist lean** slowly from the center to either extreme. The matched rake goes from five loaded tips to three. Watch the teal tips and listen for the gaps between clicks. A single stick has no lean control. The other ten instruments keep Classic behavior, even if Surface is selected when changing profile.
+
+| Action | Factory MIDI | While playing |
+|---|---|---|
+| Travel along X | CC1 | Place the tip silently, then move between the mouth and tail. The change in X determines speed and direction. |
+| Placement Y | CC25 | 0 is the lower shoulder, 64 is center and 127 is the upper shoulder in the front view. Moving Y alone makes no new clicks. |
+| Wrist lean | CC26 | 64 keeps the rake level. Roll either way to unload one side. Angle still controls forward tilt. |
+| Pressure and damping | CC20 and CC22 | Change force or shorten the ringing tail during a pass. |
+
+The white dot shows the performed setting. The knob and number retain the panel value during a MIDI override. The path follows the playing tool. Turn Motion off for a still view or switch 3D off for the [flat strip](Screenshots/SurfaceStrip.png). In a host, select Playing mode = Surface, then send the CCs or hold note 60 and automate Scrape position, Placement Y and Wrist lean. Lift with note-off on 60. CC121 releases direct CC1 control and resets controller overrides.
+
+[Hear the two pairs](Demos/Surface.wav) · [Play the two-bar MIDI phrase](Demos/Surface.mid) · [Measurements and listening test](docs/Surface.md)
+
+Use the factory map at 120 BPM for the phrase. Play it once on Cuban Gourd and again on Guicharo. After a centered pass and return, the tool travels toward both shoulders, leans in each direction and finishes level. The file resets controller overrides at the end.
+
 ## Keyboard and MIDI
 
 | Computer keys | MIDI notes | Gestures in order |

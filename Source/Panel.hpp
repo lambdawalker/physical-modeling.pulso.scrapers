@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 #pragma once
 #include "Scene.hpp"
-#include "Controls.hpp"
+#include "Contact.hpp"
 #include <chrono>
 #include <cctype>
 #include <string_view>
@@ -20,7 +20,12 @@ constexpr Rect pad(int n) {
     if(n<16) return {120+n%8*123,518+n/8*39,117,34};
     return {16+(n-16)*109,596,104,34};
 }
+constexpr Rect surfaceCell(int i) {return {30+(i==Lean?304:0),437,294,61};}
 constexpr Dial control(int i) {
+    if(i==Lateral || i==Lean) {
+        auto r=surfaceCell(i);
+        return {{r.x+232,r.cy()-23,46,46},{r.x+129,r.y+30,85,24},{r.x+139,r.y+6,65,22}};
+    }
     int x=716+110*(i%4), y=77+(i/4)*108;
     return {{x-22,y+39,44,44},{x-45,y+83,90,21},{x-31,y+19,62,19}};
 }
@@ -56,7 +61,8 @@ public:
     Patch values=defaults;
     Routes routes{};
     pm::ui::Entry input;
-    float get(int i)const{return i>=mapStart?float(routes[i-mapStart]):values[i];}
+    float get(int i)const{return isMap(i)?float(routes[mappedControl(i)]):values[i];}
+    bool visible(int i) const {return i<Model || (pose.surface && (i==Lateral || pose.tines>1));}
     template<class Write>void type(unsigned key,Write write){
         dirty=true;
         // A roll rate is a musical division. Accept the label or its denominator.
@@ -80,15 +86,15 @@ public:
             }
         }
         input.key(key,[&](int i,float v){write(i,clean(i,v));},[&](int i,int cc){
-            if(cc>=0)for(int j=0;j<Model;++j)if(j!=i&&routes[j]==cc+1)write(mapStart+j,0);
-            write(mapStart+i,cc+1);
+            if(cc>=0)for(int j:assignable)if(j!=i&&routes[j]==cc+1)write(mapId(j),0);
+            write(mapId(i),cc+1);
         });
     }
     int chosen=Down;
     int menuId(int i) const {return menu==0?order[i]:i;}
     art::Pose pose;
     Flash flash;
-    unsigned motion=0;
+    unsigned motion=0,contactInfo=0;
     int drag=-1, hover=-1,menu=-1,choice=-1;
     bool dirty=true;
     bool movingCamera() const { return rotating; }
@@ -102,13 +108,37 @@ public:
         double u=((x-viewport.cx())/scale-z*std::sin(pose.yaw))/(312*span);
         return float(100*std::clamp(u+.5,0.,1.));
     }
-    void updatePose() { appearance(pose,values);rebuild(); }
+    void updatePose() {
+        appearance(pose,values);
+        pose.surface=surfaceEnabled(values);
+        pose.pathSize=0;
+        rebuild();
+    }
     Panel() { updatePose(); }
     void animate() {
+        if(!pose.motion) return;
         float x=motion?float(motion&4095)/4095:.42f;
         float level=float(motion>>12)/255;
-        if(!pose.motion || (pose.position==x && pose.contact==level)) return;
-        pose.position=x; pose.contact=level; rebuild();
+        float y=contactInfo?displacement(contactInfo):values[Lateral]*.01f;
+        float lean=pose.tines==1?0:contactInfo?displacement(contactInfo>>11):values[Lean]*.01f;
+        if(pose.position==x && pose.contact==level &&
+           (!pose.surface || (pose.side==y && pose.lean==lean))) return;
+        if(pose.surface) {
+            pose.side=y; pose.lean=lean;
+            Contact tips;
+            tips.update(pose.tines,lean);
+            std::copy_n(tips.loads.begin(),pose.tines,pose.load.begin());
+            if(level>0) {
+                if(pose.contact==0 || std::abs(x-pose.position)>.35f) pose.pathSize=0;
+                if(pose.pathSize==int(pose.path.size())) {
+                    std::move(pose.path.begin()+1,pose.path.end(),pose.path.begin());
+                    --pose.pathSize;
+                }
+                pose.path[pose.pathSize++]={x,y};
+            } else if(pose.contact==0 && pose.position!=x) pose.pathSize=0;
+        }
+        pose.position=x; pose.contact=level;
+        if(pose.threeD) rebuild();
     }
     bool wheel(int x,int y,double steps) {
         if(menu>=0) return true;
@@ -122,18 +152,28 @@ public:
     void feedback(unsigned i,float v) {
         if (i>=total) return;
         v=clean(i,v);
-        if(i>=mapStart) {
-            if(routes[i-mapStart]==int(v))return;
-            routes[i-mapStart]=int(v);
-        } else if (i<count) {
+        if(isMap(i)) {
+            int target=mappedControl(i);
+            if(routes[target]==int(v))return;
+            routes[target]=int(v);
+        } else if (isInput(i)) {
             if (values[i]==v) return;
             values[i]=v;
-            if (i==Model || i==Tool || i==Ridges || i==Angle) updatePose();
+            if(i==Surface || i==Model || i==Tool) {
+                contactInfo=0; pose.contact=0;
+                updatePose();
+            } else if(i==Ridges || i==Angle) {
+                appearance(pose,values); rebuild();
+            }
         } else {
             if(i==Gesture) {
                 if(flash.data==unsigned(v)) return;
                 flash={unsigned(v),Clock::now()};
                 if(v && flash.key()<pads) chosen=flash.key();
+                pose.pathSize=0;
+            } else if(i==ContactInfo) {
+                if(contactInfo==unsigned(v)) return;
+                contactInfo=unsigned(v);
             } else {
                 if(motion==unsigned(v)) return;
                 motion=unsigned(v);
@@ -181,7 +221,17 @@ public:
                 rebuild();
             }
         } else if (drag>=0) {
-            if(drag==Position) {write(Position,position(x)); return;}
+            if(drag==Position) {
+                if(!pose.surface) write(Position,position(x));
+                else {
+                    art::Point pt;
+                    if(scene.locate(x,y,pose.threeD,pt,true)==0) {
+                        write(Lateral,pt.side*100);
+                        write(Position,pt.along*100);
+                    }
+                }
+                return;
+            }
             auto s=specs[drag];
             write(drag,turn.value(y,s.lo,s.hi));
         } else if(movePiano(x)) {
@@ -212,12 +262,15 @@ public:
         for(int d=0;d<2;++d) if(profileBox(d).contains(x,y)) {
             menu=d; hover=choice=-1;return -1;
         }
+        if(supportsSurface(int(values[Model]))) for(int i=0;i<2;++i) {
+            if(modes[i].contains(x,y)) {write(Surface,float(i));return -1;}
+        }
         for (int i=0;i<int(std::size(views));++i) {
-            if (i && !pose.threeD) break;
+            if (i>1 && !pose.threeD) break;
             if (!views[i].contains(x,y)) continue;
             switch(i) {
             case 0: pose.threeD=!pose.threeD; break;
-            case 1: pose.motion=!pose.motion; break;
+            case 1: pose.motion=!pose.motion; pose.pathSize=0; break;
             case 2: pose.zoom=std::max(.6f,pose.zoom-.1f); break;
             case 3: pose.zoom=std::min(1.8f,pose.zoom+.1f); break;
             case 4: pose.resetView(); break;
@@ -227,11 +280,13 @@ public:
             return -1;
         }
         if (viewport.contains(x,y)) {
-            int hit=scene.pick(x,y,pose.threeD);
+            art::Point pt;
+            int hit=pose.surface?scene.locate(x,y,pose.threeD,pt):scene.pick(x,y,pose.threeD);
             if(!right && hit==1) return first+Knock;
             if(!right && hit>=0) {
                 drag=Position;
-                write(Position,position(x));
+                if(pose.surface) write(Lateral,pt.side*100);
+                write(Position,pose.surface?pt.along*100:position(x));
                 return padRoll=manual;
             }
             if(pose.threeD) {
@@ -250,7 +305,8 @@ public:
             else write(Variation,recall);
             return -1;
         }
-        for(int i=0;i<Model;++i) {
+        for(int i:assignable) {
+            if(!visible(i)) continue;
             auto r=control(i);
             if(!r.contains(x,y))continue;
             if(r.start(input,i,x,y,units(i)))return -1;

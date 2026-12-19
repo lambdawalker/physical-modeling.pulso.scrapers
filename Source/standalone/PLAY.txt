@@ -5,6 +5,16 @@ güira with V held down. Click the instrument name for all 12 profiles.
 The matched scraper follows the instrument. Choose a different tool on
 the right. The six buttons on top change only the body profile.
 
+Choose Cuban or Boricua and turn on Surface above the instrument.
+Drag from mouth to tail for X and across the curve for Placement Y.
+On Boricua, hold Z and turn Wrist lean to lift one side of the rake.
+The teal tips show contact. Use a single stick to hear placement alone.
+Classic is the default. Other bodies keep their original response.
+
+In Surface mode CC25 steers Y and CC26 controls wrist lean on rakes.
+64 centers each. The white dots follow the performed values. Try the
+same MIDI on the two profiles with Variation off. CC1 still drives X.
+
                 Computer keys                     MIDI notes
 Long, short, mid, cut (down / up)
                 Q W    E R    T Y    U I           36–43

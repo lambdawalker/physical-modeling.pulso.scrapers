@@ -2,6 +2,12 @@
 
 [Player guide](../README.md) · [Model](Model.md) · [Measured comparisons](Measurements.md) · [Build and native jobs](https://github.com/lambdawalker/physical-modeling.pulso.scrapers/actions/runs/50423853492)
 
+## Surface preview
+
+See the [controlled pairs and test method](Surface.md). A local Linux comparison against [d8f379a](https://github.com/lambdawalker/physical-modeling.pulso.scrapers/commit/d8f379aac7c8ddbe07952c9114f6209929e202f3) matched six channels of Classic audio byte for byte across all 12 profiles at 44.1, 48 and 96 kHz. A separate native host restored saved sessions from the prior stereo processor on both supported profiles. It saved and reloaded new Surface settings and reproduced the same samples with buffers of 113 and 512 frames.
+
+The processor tests compare stereo and all three Multi pairs against the engine with both new controls active. Maximum sample error was zero. Engine tests cover neutral contact, single-tip lean, moving Y while stationary, reversal, reset, controller reassignment and panic. The same timestamped score reproduced identical audio at block sizes 1, 32, 128, 512 and 4096. The portable UI tests exercise picking through the moving tool, orbit, zoom, both views and fallback. The standalone passed its dummy audio and video test. Listening results are still open.
+
 ## Articulation update
 
 The [new run](https://github.com/lambdawalker/physical-modeling.pulso.scrapers/actions/runs/50423853492) built `0469b19` with the same Art and Common revisions as the first build. Linux, Windows and macOS all passed. Both downloaded artifact ZIPs matched the SHA-256 digests supplied by GitHub. The run was a branch build. Release publication is reserved for tags.

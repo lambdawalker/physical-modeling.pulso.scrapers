@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Surco • Surface listening test</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101518;color:#f3f0e9;font:16px/1.5 system-ui,sans-serif;--mint:#57e1c3;--gold:#ffb873;--line:#394449;--dark:#12181b}main{max-width:750px;padding:40px 24px;margin:auto}
+header,nav,.row,footer{display:flex;align-items:center;justify-content:space-between;gap:12px}header{padding-bottom:20px;border-bottom:1px solid var(--line)}.logo{font-weight:800;letter-spacing:1.2px;color:var(--gold);display:flex;gap:8px;align-items:center}
+.meta{font:600 12px/1.5 monospace;color:#abc1c0;letter-spacing:1px;text-transform:uppercase}h1{font-size:clamp(28px,5vw,38px);letter-spacing:-.04em;line-height:1.18;margin:28px 0 10px}p{color:#c0ccce;margin:0 0 18px}section{margin-top:24px;background:#1b2327;border:1px solid var(--line);padding:24px;border-radius:16px}
+button{color:inherit;font:inherit;font-weight:650;background:#293338;border:1px solid #435056;border-radius:9px;cursor:pointer;padding:10px 18px}button:hover:enabled{border-color:var(--mint)}button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}button:disabled{opacity:.45;cursor:default}button[aria-pressed=true]{background:var(--mint);border-color:var(--mint);color:var(--dark)}
+#track{display:grid;grid-template-columns:repeat(12,1fr);gap:5px;margin:18px 0 24px}#track i{height:5px;border-radius:2px;background:#3e4a50}#track i.done{background:var(--mint)}#track i.active{background:var(--gold)}#stage{color:var(--mint);font:600 13px monospace}
+.row>*{flex:1 1 0}.audio{display:flex;flex-direction:column;align-items:center;background:#11171a;padding:16px 4px;gap:6px}.audio b{font-size:20px;color:var(--gold);display:flex;gap:9px;align-items:center}.audio b:before{content:"";display:block;border:7px solid transparent;border-right:none;border-left:11px solid currentColor}.audio:last-child b{color:var(--mint)}.audio span{font-size:14px;color:#bec8cb}.audio.playing{box-shadow:0 0 0 2px var(--mint)}.audio.playing b:before{border:0;background:currentColor;width:11px;height:12px}
+#message{min-height:26px;margin:24px 0 10px;font-weight:600}#answer button{padding:12px 2px}.minor{background:none;border:0;font-size:14px;padding:6px;color:#bdcaca;text-decoration:underline;text-underline-offset:4px}footer{margin-top:14px}footer span{font-size:13px;color:#a4b1b6}.fine{font-size:14px;margin-top:18px}small{font-size:13px;color:#a6b5ba}
+@media(max-width:470px){section>.row:first-child{flex-wrap:wrap}section>.row:first-child nav{flex-basis:100%}.audio{min-width:0}}
+@media(max-width:520px){main{padding:20px 14px}section{padding:14px}.row,nav{gap:7px}.audio span{font-size:12px}button{padding:9px 12px}#stage{font-size:12px}main>.meta,header .meta{letter-spacing:0}footer{align-items:flex-start}.minor{white-space:nowrap}}
+a{color:var(--mint)}#cue{font-size:15px}#stage{white-space:nowrap}
+</style>
+<main>
+<header><span class="logo">SURCO<svg width="18" height="17" viewBox="0 0 18 17" aria-hidden="true"><path d="M2 16V11M8 16V6M14 16V1" fill="none" stroke="#57e1c3" stroke-width="3"/></svg></span><span class="meta">PULSO &nbsp;/&nbsp; SURFACE</span></header>
+<h1>Can you hear the contact change?</h1>
+<p>Choose an instrument. Play A and B, then listen to X and pick its match. Replay any clip as often as you like. Each instrument has its own 12 trials.</p>
+<section>
+<div class="row"><nav aria-label="Instrument"><button id="gourd" aria-pressed="true">Gourd</button><button id="rake" aria-pressed="false">Guicharo</button></nav><span id="stage" style="flex:none"></span></div>
+<div id="track" aria-hidden="true"></div>
+<p id="cue"></p>
+<div class="row" id="listen">
+<button class="audio" id="a"><b>A</b><span id="labelA">Center</span></button>
+<button class="audio" id="b"><b>B</b><span id="labelB">Shoulder</span></button>
+<button class="audio" id="x"><b>X</b><span>Unknown</span></button>
+</div>
+<div id="message" role="status" aria-live="polite"></div>
+<div id="answer" class="row"><button id="sameA">X matches A</button><button id="sameB">X matches B</button></div>
+</section>
+<footer><span id="history"></span><button id="restart" class="minor">Restart Gourd</button></footer>
+<p class="fine">Both clips in a pair use the same 400 ms travel, speed and pressure. Each dry render is matched for RMS level. Ten correct answers in twelve is a listening target for these clips. Try the same changes in a groove before judging their musical value.</p>
+<small>48 kHz &nbsp; · &nbsp; Pressure CC20 = 64 &nbsp; · &nbsp; Angle 45° &nbsp; · &nbsp; Room and Variation off</small>
+<p class="fine">All sounds on this page are synthesized by Surco. For context, hear the Latin Percussion
+<a href="https://www.youtube.com/watch?v=uJI4SbEFuOY">Cuban gourd</a> and
+<a href="https://www.youtube.com/watch?v=cVpAtBQBZBg">Guicharo</a> demonstrations, or see
+<a href="https://www.kvraudio.com/product/dpinga-guiro-by-pulpoaudio">PulpoAudio’s D’Pinga Guiro</a>.</p>
+</main>
+<script>
+'use strict';
+const clips=__DATA__;
+const byId=id=>document.getElementById(id);
+const buttons=['a','b','x'].map(byId);
+let stroke=0,context=null,source=null,serial=0;
+const next=()=>crypto.getRandomValues(new Uint8Array(1))[0]&1;
+const round=()=>({count:0,score:0,secret:next(),heard:0});
+const trials=[round(),round()];
+function stop(){
+  serial++;
+  if(source){source.onended=null;source.stop();source=null}
+  buttons.forEach(b=>b.classList.remove('playing'));
+}
+function paint(){
+  const r=trials[stroke],end=r.count===12;
+  byId('labelA').textContent=stroke?'Level':'Center';
+  byId('labelB').textContent=stroke?'Leaning':'Shoulder';
+  byId('cue').textContent=stroke?
+    'Guicharo · The rake stays centered. Compare all five tips with three touching. Listen to the gaps between clicks.':
+    'Cuban Gourd · The single tip moves from the center toward one shoulder. Listen to the ringing tone under the scrape.';
+  byId('gourd').setAttribute('aria-pressed',String(!stroke));
+  byId('rake').setAttribute('aria-pressed',String(!!stroke));
+  byId('stage').textContent=end?'Complete':'Trial '+(r.count+1)+' / 12';
+  byId('track').replaceChildren(...Array.from({length:12},(_,i)=>{
+    const node=document.createElement('i');node.className=i<r.count?'done':i===r.count?'active':'';return node;
+  }));
+  byId('message').textContent=end?r.score+' of 12 correct. '+(r.score>=10?'Target reached.':'Below the listening target.'):
+    r.heard===7?'Which stroke matches X?':'Listen to '+['A','B','X'].filter((_,j)=>!(r.heard&(1<<j))).join(', ')+'.';
+  byId('sameA').disabled=byId('sameB').disabled=end||r.heard!==7||!!source;
+  byId('x').disabled=end;
+  byId('restart').textContent='Restart '+(stroke?'Guicharo':'Gourd');
+  byId('history').textContent=trials.map((v,j)=>(j?'Guicharo':'Gourd')+'  '+(v.count===12?v.score+'/12 correct':v.count+'/12 done')).join('   ·   ');
+}
+async function play(j){
+  stop();
+  const run=serial,r=trials[stroke];
+  try{
+    context ||= new (window.AudioContext||window.webkitAudioContext)();
+    await context.resume();
+    if(serial!==run)return;
+    const raw=atob(clips[stroke*2+(j<2?j:r.secret)]);
+    const buf=context.createBuffer(1,raw.length/2,48000);
+    const samples=buf.getChannelData(0);
+    for(let k=0;k<samples.length;k++)samples[k]=((raw.charCodeAt(2*k)|raw.charCodeAt(2*k+1)<<8)<<16>>16)/32768;
+    source=context.createBufferSource();source.buffer=buf;source.connect(context.destination);
+    source.onended=()=>{if(serial!==run)return;source=null;r.heard|=1<<j;buttons[j].classList.remove('playing');paint()};
+    source.start(0);buttons[j].classList.add('playing');paint();
+  }catch(e){stop();paint();byId('message').textContent='Audio unavailable. Open the saved file in a browser with sound enabled.'}
+}
+buttons.forEach((b,j)=>b.onclick=()=>play(j));
+['sameA','sameB'].forEach((id,i)=>byId(id).onclick=()=>{
+  const r=trials[stroke];
+  if(r.count===12||r.heard!==7||source)return;
+  r.count++; if(r.secret===i)r.score++;
+  r.secret=next();r.heard=0;paint();
+});
+['gourd','rake'].forEach((id,i)=>byId(id).onclick=()=>{stop();stroke=i;paint()});
+byId('restart').onclick=()=>{stop();trials[stroke]=round();paint()};
+paint();
+</script>
+</html>

@@ -97,5 +97,51 @@ int main(int argc,char** argv) {
     assert(p.up(524,191)==-1 && p.pose.yaw!=0);
     assert(p.wheel(330,265,.5) && p.pose.zoom>1);
     click(views[4]); assert(p.pose.zoom==1 && p.pose.yaw==.34f);
+    // Physical coordinates survive camera transforms. The moving tool and
+    // trace must not intercept picks. Exercise the actual panel gestures.
+    click(kit(0)); click(modes[1]); assert(p.pose.surface && !p.visible(Lean));
+    click(kit(1)); assert(p.pose.surface && p.visible(Lean));
+    type(control(Lateral).value,"-45"); type(control(Lean).value,"80");
+    assert(p.values[Lateral]==-45 && p.values[Lean]==80);
+    type(control(Lean).cc,"25");
+    assert(controller(p.routes,Lateral)<0 && controller(p.routes,Lean)==25);
+    click(control(Lean).cc); p.type(127,write);
+    assert(controller(p.routes,Lateral)==25 && controller(p.routes,Lean)==26);
+    if(!p.pose.motion) click(views[1]);
+    for(float yaw:{-.61f,0.f,.65f}) for(float zoom:{.8f,1.26f}) {
+        p.pose.yaw=yaw; p.pose.zoom=zoom; p.pose.pitch=.12f;
+        p.scene.update(p.pose);
+        for(float x:{.25f,.5f,.77f}) for(float y:{-.55f,0.f,.55f}) {
+            auto q=p.scene.project({x,y});
+            int px=viewport.cx()+std::lround(q.x),py=viewport.cy()-std::lround(q.y);
+            assert(p.down(px,py,false,write)==manual);
+            assert(std::abs(p.values[Position]-100*x)<1.7f && std::abs(p.values[Lateral]-100*y)<5);
+            assert(p.up(px,py)==keyOff+manual);
+        }
+    }
+    click(views[4]);
+    auto q=p.scene.project({.3f,-.2f}),z=p.scene.project({.69f,.5f});
+    assert(p.down(viewport.cx()+q.x,viewport.cy()-q.y,false,write)==manual);
+    p.move(viewport.cx()+z.x,viewport.cy()-z.y,write);
+    assert(std::abs(p.values[Position]-69)<2 && std::abs(p.values[Lateral]-50)<5);
+    assert(p.up(0,0)==keyOff+manual);
+    p.feedback(Gesture,(2<<10)|(manualPad<<5));
+    for(int j=0;j<=30;++j) {
+        p.feedback(ContactInfo,float(packSurface(.5*std::sin(.08*j),1)));
+        p.feedback(Motion,(200+j*80)|(174<<12));
+        p.animate();
+    }
+    assert(p.pose.pathSize==24 && p.pose.load[0]==0 && p.pose.load[1]==0 && p.pose.load[2]>0);
+    Draw(output,p,{1120,800});save("Rake");
+    click(views[0]);
+    assert(p.down(field.x,field.y,false,write)==manual && p.values[Lateral]==100 && !p.values[Position]);
+    p.move(field.x+field.w-1,field.y+field.h-1,write);
+    assert(p.values[Lateral]==-100 && p.values[Position]==100 && p.up(0,0)==keyOff+manual);
+    click(views[1]); assert(!p.pose.motion);
+    click(views[1]); Draw(output,p,{840,600});
+    click(kit(2)); assert(!p.pose.surface);
+    click(kit(1)); assert(p.pose.surface);
+    click(modes[0]); assert(!p.pose.surface);
+    std::puts("Surface projection, 2D and 3D gestures, tines, routing and profile fallback passed");
     std::puts("Portable models, menu, keyboard, pads, focus loss, holds, orbit, zoom and four window sizes passed");
 }

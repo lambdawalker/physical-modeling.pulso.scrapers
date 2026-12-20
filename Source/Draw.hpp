@@ -338,6 +338,7 @@ class Draw {
 public:
 #ifdef SURCO_PORTABLE_UI
     Draw(Portable& context, Panel& p, Canvas view, bool multi=false):c(context),panel(p) {
+        if(pm::ui::browser::sceneOnly){panel.animate();panel.scene.paint(c);panel.dirty=true;return;}
         c.begin(view,bg);
 #else
     Draw(cairo_t* context, Panel& p, Canvas view, bool multi=false):c(context),panel(p) {

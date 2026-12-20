@@ -83,6 +83,15 @@ public:
         const int controls[]={Center,visible(Lateral)?Lateral:Speed,Pressure};
         return controls[j-1];
     }
+    pm::ui::PianoLabel pianoLabel(int n)const{
+        auto now=Clock::now();
+        constexpr const char* marks[]={"D","U","SD","SU","MD","MU","CD","CU","K","TD","TU","S","T","F","M","R","BD","BU","Sw","Fl","LT"};
+        if(n==stop)return {n,'!',"X"};
+        int k=action(n);
+        if(k<0)return {n,0,nullptr,false,true};
+        char shortcut=n==noteFor(k)?char(std::toupper(keys[k])):0;
+        return {n,shortcut,k>=strokes?"P":marks[k],k>=strokes,false,flash.intensity(now,.26)>0&&flash.key()==k,k==chosen,0};
+    }
     pm::ui::KeyEditor keyEditor;
     pm::play::Book book()const{return Executions::book(depths,1);}
     float depths[total]{};

@@ -326,14 +326,7 @@ class Draw {
             panel.playControl(g,panel.input,j,labels[j-1],i,panel.get(i),specs[i].lo,specs[i].hi,
                               units(i),var,panel.get(var));
         }
-        panel.keyboard().paint(g,[&](int n)->pm::ui::PianoLabel{
-            constexpr const char* marks[]={"D","U","SD","SU","MD","MU","CD","CU","K","TD","TU","S","T","F","M","R","BD","BU","Sw","Fl","LT"};
-            if(n==stop)return {n,'!',"X"};
-            int k=action(n);
-            if(k<0)return {n,0,nullptr,false,true};
-            char shortcut=n==noteFor(k)?char(std::toupper(keys[k])):0;
-            return {n,shortcut,k>=strokes?"P":marks[k],k>=strokes,false,active(k),k==current,0};
-        },panel.book(),panel.keyEditor.note,panel.selected);
+        panel.keyboard().paint(g,[&](int n){return panel.pianoLabel(n);},panel.book(),panel.keyEditor.note,panel.selected);
     }
 public:
 #ifdef SURCO_PORTABLE_UI

@@ -258,14 +258,13 @@ class Draw {
             text(330,387,"Drag across the ridges to play",15,ink,1,true);
         }
         if(pose.threeD&&panel.keyEditor.open()){
-            if(pose.surface){
+            if(supportsSurface(int(panel.values[Model]))){
                 panel.keyEditor.legend(g,panel.book(),443);
-                g.text(32,477,"Drag on the ridges   /   MMB orbit   /   Shift + MMB pan   /   Wheel zoom",muted,pm::ui::regular);
-            }else g.center({28,422,604,64},supportsSurface(int(panel.values[Model]))?
-                "Enable Surface to place the scrape on the model.":"3D placement is available on gourd models.",muted);
+                g.text(32,477,"Click: audition   /   Drag: placement   /   MMB: orbit   /   Shift + MMB: pan",muted,pm::ui::regular);
+            }else g.center({28,422,604,64},"Click to audition the draft. Drag along the ridges to place it.",muted);
             return;
         }
-        if(pose.surface) {surfaceControls();return;}
+        if(pose.surface) {g.text(44,477,"Ctrl-click a key to edit placement, trajectory and pressure",mint,pm::ui::regular);return;}
         auto f=panel.flash;
         double a=f.intensity(now,.82);
         int n=a>0 ? f.key() : panel.hover;
@@ -281,8 +280,19 @@ class Draw {
     }
     void controls(){
         g.frame({660,74,444,436},theme::surface,11);
-        for(int j=1;j<4;++j)box({672,74+j*108,420,1},edge);
-        for(int i=0;i<Model;++i) {
+        box({672,182,420,1},edge);
+        panel.ensurePreview();
+        g.text(680,304,"Audition preview",ink,pm::ui::smallBold);
+        panel.previewPad.paint(g,panel.previewState());
+        g.button(previewEditBox,"Edit key profile");
+        g.text(944,354,"Velocity",muted,pm::ui::smallBold);
+        char value[16];std::snprintf(value,sizeof value,"%d",panel.previewVelocity);
+        if(panel.input.editing(previewTag+execution::Velocity,pm::ui::Entry::Value))panel.input.field(g,previewVelocityBox,value,amber);
+        else {g.frame(previewVelocityBox,well,4);g.center(previewVelocityBox,value,amber,pm::ui::mono);}
+        g.text(944,420,"Drag: position",muted,pm::ui::tiny);
+        g.text(944,444,"Shift: variation",muted,pm::ui::tiny);
+        g.text(944,468,"Right: audition",muted,pm::ui::tiny);
+        for(int i:assignable) {
 
             int var=depthId(i);
             if(var>=0)control(i,true).paint(g,panel.input,var,panel.get(var),0,100,{"%"},panel.depthCC(var));
@@ -314,30 +324,29 @@ class Draw {
             box({r.x+6,r.cy()-11,22,22},well,4);
             char key[2]={char(std::toupper(keys[n])),0};
             text(r.x+17,r.cy()+5,key,13,accent,1,true);
-            text(r.x+33,r.cy()+5,padName(n),n==24?12:13,lit?bg:ink);
+            char label[25],shortName[12];panel.keyName(noteFor(n),label);
+            std::snprintf(shortName,sizeof shortName,"%.10s",label);
+            text(r.x+33,r.cy()+5,shortName,n==24?12:13,lit?bg:ink);
         }
         int current=panel.chosen;
-        panel.heading(g,current>=strokes?"Loop":"Stroke",padName(current),noteFor(current),char(std::toupper(keys[current])),current,pads);
-        if(panel.pose.surface)panel.pointPad.paint(g,panel.input,panel.pointData());
-        const char* labels[]={"X","Speed","Pressure"};
-        for(int j=panel.pose.surface?3:1;j<4;++j){
-            int i=panel.quick(j),var=depthId(i);
-            if(var<0)continue;
-            panel.playControl(g,panel.input,j,labels[j-1],i,panel.get(i),specs[i].lo,specs[i].hi,
-                              units(i),var,panel.get(var));
-        }
-        panel.keyboard().paint(g,[&](int n)->pm::ui::PianoLabel{
-            constexpr const char* marks[]={"D","U","SD","SU","MD","MU","CD","CU","K","TD","TU","S","T","F","M","R","BD","BU","Sw","Fl","LT"};
-            if(n==stop)return {n,'!',"X"};
-            int k=action(n);
-            if(k<0)return {n,0,nullptr,false,true};
-            char shortcut=n==noteFor(k)?char(std::toupper(keys[k])):0;
-            return {n,shortcut,k>=strokes?"P":marks[k],k>=strokes,false,active(k),k==current,0};
-        },panel.book(),panel.keyEditor.note,panel.selected);
+        char label[25],shortName[16];panel.keyName(noteFor(current),label);
+        std::snprintf(shortName,sizeof shortName,"%.14s",label);
+        panel.heading(g,current>=strokes?"Loop":"Key",shortName,noteFor(current),char(std::toupper(keys[current])),current,pads,"Key");
+        const auto route=panel.book().route(noteFor(current));
+        if(route.assigned()){
+            const auto recipe=panel.book().recipe(route.index);char summary[40];
+            std::snprintf(summary,sizeof summary,"Travel %.0f%%",recipe[execution::Travel]);text(110,706,summary,13,muted);
+            std::snprintf(summary,sizeof summary,"Duration %.0f ms",recipe[execution::Duration]);text(110,732,summary,13,muted);
+            if(recipe[execution::Fixed])std::snprintf(summary,sizeof summary,"Fixed velocity %.0f",recipe[execution::Velocity]);
+            else std::snprintf(summary,sizeof summary,"From MIDI");
+            text(110,758,summary,13,muted);
+        }else text(110,732,route.silent()?"Silent key":current>=strokes?"Groove key":"Unassigned key",13,muted);
+        panel.keyboard().paint(g,[&](int n){return panel.pianoLabel(n);},panel.book(),panel.keyEditor.note,panel.selected,false);
     }
 public:
 #ifdef SURCO_PORTABLE_UI
     Draw(Portable& context, Panel& p, Canvas view, bool multi=false):c(context),panel(p) {
+        if(pm::ui::browser::sceneOnly){panel.animate();panel.scene.paint(c);panel.dirty=true;return;}
         c.begin(view,bg);
 #else
     Draw(cairo_t* context, Panel& p, Canvas view, bool multi=false):c(context),panel(p) {
@@ -356,11 +365,12 @@ public:
             text(r.cx(),r.cy()+4,kits[i].name,12,on?bg:ink,1,true);
         }
         g.button(panic,"Stop   /   Space");
+        triggers();
         if(panel.menu<0){
             stage();
             if(panel.keyEditor.open()){
                 auto& editor=panel.keyEditor;
-                if(panel.pose.threeD&&panel.pose.surface){
+                if(panel.pose.threeD&&supportsSurface(int(panel.values[Model]))){
                     editor.project(g,viewport,panel.book(),[&](auto& guide,pm::play::Kind){
                         const auto& mesh=panel.scene.body();
                         guide.raster(mesh.triangles,mesh.bodyEnd,[&](pm::ui::Hit h)->pm::ui::ExecutionSurface::Point{
@@ -376,7 +386,7 @@ public:
                 panel.pointPad.paint(g,panel.input,panel.pointData(),true);
             else controls();
         }
-        triggers();menu();
+        menu();
         if(panel.stripVisible())panel.studioPanel.paint(g,panel.micStrip());
 #ifndef SURCO_PORTABLE_UI
         cairo_restore(c);
@@ -385,3 +395,4 @@ public:
     }
 };
 } // namespace surco
+

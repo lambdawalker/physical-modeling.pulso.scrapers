@@ -19,7 +19,7 @@ namespace {
 struct Audio {
     static_assert(std::atomic<float>::is_always_lock_free && std::atomic<unsigned>::is_always_lock_free);
     Engine engine;
-    std::atomic<float> controls[total+int(pm::dsp::studio::count)+int(pm::dsp::studio::extension(1))]{}, hits[3]{};
+    std::atomic<float> controls[execution::end]{}, hits[3]{};
     std::atomic<unsigned> read{0},write{0},silence{0};
     static constexpr unsigned capacity=128;
     Event queue[capacity]{};
@@ -44,6 +44,7 @@ struct Audio {
         auto& a=*static_cast<Audio*>(ptr);
         for(int i=0;i<total;++i) if(isInput(i) || isMap(i) || i>=depthStart) a.engine.set(i,a.controls[i].load());
         for(int j=0;j<int(pm::dsp::studio::count)+int(pm::dsp::studio::extension(1));++j)a.engine.studio.set(j,a.controls[total+j].load());
+        for(int i=execution::first;i<execution::end;i++)a.engine.set(i,a.controls[i].load());
         unsigned start=a.read.load(),end=a.write.load(),n=end-start;
         Event events[capacity];
         for (unsigned i=0; i<n; ++i) events[i]=a.queue[(start+i)%capacity];
@@ -89,6 +90,7 @@ int main(int argc,char** argv) {
 #endif
     p.studioPanel.standalone=true;
     auto write=[&](int i,float value) {
+        if(i>=execution::first){p.feedback(i,value);audio->controls[i]=p.get(i);return;}
         if(p.studioPanel.modelChange(i,value)){
             SDL_LockAudioDevice(device);
             audio->engine.studio.options.set(i-p.studioPanel.options.base,value);
@@ -100,14 +102,19 @@ int main(int argc,char** argv) {
             p.dirty=true;return;
         }
         p.feedback(i,value);
+        if(i==Lateral&&p.drag==Position)audio->engine.uiLateral.store(value);
         audio->controls[i]=p.get(i);
     };
-    pm::play::LocalMap<Executions> layout;
+    pm::play::LocalExecution<Executions,execution::first,execution::end> layout;
     if(!test){
         char* folder=SDL_GetPrefPath("Pulso","Surco");
-        layout.load(folder,write);
+        layout.load(folder,write,execution::clean);
         SDL_free(folder);
     }
+    for(int i=0;i<total;i++)if(isInput(i)||isMap(i)||i>=depthStart)audio->engine.set(i,audio->controls[i].load());
+    for(int i=execution::first;i<execution::end;i++)audio->engine.set(i,audio->controls[i].load());
+    audio->engine.prepareProfiles();
+    for(int i=execution::first;i<execution::end;i++){audio->controls[i]=audio->engine.get(i);p.feedback(i,audio->engine.get(i));}
     SDL_PauseAudioDevice(device,0);
     Uint32 start=SDL_GetTicks();
     if (test) audio->play(p.letter('q',true));
@@ -129,6 +136,7 @@ int main(int argc,char** argv) {
             p.studioPanel.phase=.005*SDL_GetTicks();p.dirty=true;
         }
         while (SDL_PollEvent(&e)) {
+            pm::ui::DialModifiers modifiers(e.type==SDL_MOUSEBUTTONDOWN&&e.button.button==SDL_BUTTON_LEFT&&(SDL_GetModState()&KMOD_SHIFT));
             if(e.type==SDL_DROPFILE){
                 audio->engine.studio.measured.load(e.drop.file,48000);
                 SDL_free(e.drop.file);continue;
@@ -140,7 +148,7 @@ int main(int argc,char** argv) {
                     pm::ui::editorKey(e.key.keysym.sym,SDLK_KP_0,SDLK_KP_1,SDLK_KP_ENTER,SDLK_KP_PERIOD,SDLK_KP_MINUS),write)){
                 p.cameraChanged();
             }else if((e.type==SDL_MOUSEBUTTONDOWN||e.type==SDL_MOUSEBUTTONUP)&&
-                     p.studioPanel.mouse(p.micStrip(),p.stripVisible(),p.pose.threeD,
+                     p.studioPanel.mouse(p.micStrip(),p.stripVisible()||p.keyEditor.sceneEdit,p.pose.threeD,
                          x(e.button.x),y(e.button.y),e.type==SDL_MOUSEBUTTONDOWN,e.button.button==SDL_BUTTON_MIDDLE,
                          SDL_GetModState()&KMOD_SHIFT,SDL_GetModState()&KMOD_CTRL,write)){
                 if(e.type==SDL_MOUSEBUTTONDOWN)p.input.cancel();
@@ -154,7 +162,7 @@ int main(int argc,char** argv) {
                 p.dirty=true;
                 break;
             case SDL_KEYDOWN: case SDL_KEYUP:
-                if(p.input.active()&&e.type==SDL_KEYDOWN){
+                if((p.input.active()||p.keyEditor.open())&&e.type==SDL_KEYDOWN){
                     p.type(pm::ui::editorKey(e.key.keysym.sym,SDLK_KP_0,SDLK_KP_1,SDLK_KP_ENTER,SDLK_KP_PERIOD,SDLK_KP_MINUS),write);
                     break;
                 }
@@ -162,6 +170,7 @@ int main(int argc,char** argv) {
                     audio->play(p.letter(e.key.keysym.sym,e.type==SDL_KEYDOWN));
                 break;
             case SDL_MOUSEBUTTONDOWN:
+                if(e.button.button==SDL_BUTTON_LEFT&&(SDL_GetModState()&KMOD_CTRL)&&pm::ui::Piano::area.contains(x(e.button.x),y(e.button.y))){p.keyEditor.choose(p.noteAt(x(e.button.x),y(e.button.y)),0);p.dirty=true;break;}
                 audio->play(p.down(x(e.button.x),y(e.button.y),e.button.button==SDL_BUTTON_RIGHT,write));
                 break;
             case SDL_MOUSEBUTTONUP: audio->play(p.up(x(e.button.x),y(e.button.y))); break;
@@ -169,12 +178,14 @@ int main(int argc,char** argv) {
             case SDL_MOUSEWHEEL: {
                 int mx,my;
                 SDL_GetMouseState(&mx,&my);
-                p.wheel(x(mx),y(my),e.wheel.x+e.wheel.y);
+                if(!p.keyEditor.scroll(x(mx),y(my),e.wheel.x+e.wheel.y,SDL_GetModState()&KMOD_CTRL,SDL_GetModState()&KMOD_SHIFT,p.book()))p.wheel(x(mx),y(my),e.wheel.x+e.wheel.y);
                 break;
             }
             }
         }
         audio->play(p.hold(Clock::now()));
+        if(p.surfaceAudition){p.surfaceAudition=false;audio->engine.drafts.push({p.surfaceRecipe,p.surfaceVelocity});}
+        if(p.keyEditor.audition){p.keyEditor.audition=false;p.keyEditor.ensure(p.book());audio->engine.drafts.push({p.keyEditor.draft.recipe,108});}
         for (unsigned i=0; i<2; ++i) p.feedback(count+i,audio->hits[i].load());
         p.feedback(ContactInfo,audio->hits[2].load());
         if (p.dirty) {
@@ -211,8 +222,9 @@ int main(int argc,char** argv) {
         SDL_Delay(15);
     }
     SDL_CloseAudioDevice(device);
-    if(!layout.save(p.book()))SDL_Log("Could not save execution profiles");
+    if(!layout.save([&](int id){return p.get(id);},execution::clean))SDL_Log("Could not save execution profiles");
     SDL_DestroyWindow(window);
     SDL_Quit();
     return test && !audio->hits[0].load() ? 1 : 0;
 }
+

@@ -3,6 +3,8 @@
 #include "vendor/pulso/common/include/pm/ui/studio.hpp"
 #include "Scene.hpp"
 #include "Contact.hpp"
+#include "Execution.hpp"
+#include <pm/ui/execution_editor.hpp>
 #include <chrono>
 #include <cctype>
 #include <string_view>
@@ -15,6 +17,8 @@ using pm::ui::Dial;
 using Clock=std::chrono::steady_clock;
 
 
+constexpr Rect previewEditBox{936,308,142,28},previewVelocityBox{944,360,134,28};
+constexpr int previewTag=60000;
 constexpr Rect panic{954,14,150,38};
 constexpr Rect kit(int i) {return {433+86*i,14,82,38};}
 constexpr Rect pad(int n) {
@@ -23,7 +27,8 @@ constexpr Rect pad(int n) {
 }
 constexpr Rect surfaceCell(int i) {return {30+(i==Lean?304:0),437,294,61};}
 constexpr Dial control(int i,bool depth=false){
-    int cell=i;
+    int cell=0;
+    for(int id:assignable){if(id==i)break;++cell;}
     if(i==Lateral||i==Lean){
         auto r=surfaceCell(i);
         return {{r.x+128,r.cy()-23,46,46},{r.x+174+(depth?60:0),r.y+30,59,24},
@@ -53,12 +58,12 @@ class Panel: public pm::ui::PairPiano {
     bool held[128]{},releaseKey[128]{};
     int initialY=0, initialX=0;
     pm::ui::Turn turn;
-    int padRoll=-1;
+    int padRoll=-1,editHold=-1;
     Clock::time_point pianoStart{};
     float startYaw=0,startPitch=0;
     bool rotating=false;
     void rebuild() { auto m=studioPanel.pair();
-        studioPanel.place(pose,0,m.angle,m.distance,int(m.type),{18,6,6},10,60);
+        studioPanel.placePhysical(pose,0,m.angle,m.distance,int(m.type),{18,6,6},10);
         scene.update(pose);dirty=true; }
 public:
     pm::ui::StudioPanel studioPanel{total,viewport,true,.6f,1.8f,pm::model::ridge,total+int(pm::dsp::studio::count)+int(pm::dsp::studio::extension(1))};
@@ -79,21 +84,35 @@ public:
         };
         return {0,pointShape,int(get(pointShape)),axis(Center),axis(Lateral)};
     }
-    int quick(int j) const{
-        const int controls[]={Center,visible(Lateral)?Lateral:Speed,Pressure};
-        return controls[j-1];
+    pm::ui::PianoLabel pianoLabel(int n)const{
+        auto now=Clock::now();
+        constexpr const char* marks[]={"D","U","SD","SU","MD","MU","CD","CU","K","TD","TU","S","T","F","M","R","BD","BU","Sw","Fl","LT"};
+        if(n==stop)return {n,'!',"X"};
+        int k=action(n);
+        if(k<0)return {n,0,nullptr,false,true};
+        char shortcut=n==noteFor(k)?char(std::toupper(keys[k])):0;
+        return {n,shortcut,k>=strokes?"P":marks[k],k>=strokes,false,flash.intensity(now,.26)>0&&flash.key()==k,k==chosen,0};
     }
-    pm::ui::KeyEditor keyEditor;
-    pm::play::Book book()const{return Executions::book(depths,1);}
+    pm::ui::ExecutionEditor<execution::Book,execution::Draft> keyEditor;
+    void keyName(int note,char* text)const{
+        auto route=book().route(note);
+        if(route.assigned())book().name(route,text);
+        else std::snprintf(text,25,"%s",route.silent()?"Silent":action(note)>=0?padName(action(note)):"Unassigned");
+    }
+    float executionData[execution::size]{};
+    execution::Book book()const{return execution::book(depths,executionData,values.data());}
     float depths[total]{};
     int depthCC(int id)const{
         return Depths::depth(id)?int(depths[Depths::map(id)])-1:controller(routes,id);
     }
     Routes routes{};
     pm::ui::Entry input;
-    float get(int i)const{return i>=depthStart?depths[i]:isMap(i)?float(routes[mappedControl(i)]):values[i];}
-    bool visible(int i) const {return i<=lastAssignable(values);}
+    float get(int i)const{return i>=execution::first?(i<execution::end?executionData[i-execution::first]:0):i>=depthStart?depths[i]:isMap(i)?float(routes[mappedControl(i)]):values[i];}
+    bool visible(int i) const {return !retired(i)&&i<=lastAssignable(values);}
     template<class Write>void type(unsigned key,Write write){
+        if(input.active()&&input.id>=previewTag&&input.id<previewTag+execution::Fields){
+            input.key(key,[&](int id,float value){editPreview(id-previewTag,value);},[](int,int){});dirty=true;return;
+        }
         if(keyEditor.type(key,input,book(),write)){dirty=true;return;}
         dirty=true;
         // A roll rate is a musical division. Accept the label or its denominator.
@@ -122,7 +141,39 @@ public:
             write(Depths::depth(i)?Depths::map(i):mapId(i),cc+1);
         });
     }
+    bool surfaceAudition=false;execution::Recipe surfaceRecipe;
+    int surfaceVelocity=108;
+    execution::Recipe previewRecipe,previewSource;
+    int previewNote=-1,previewVelocity=108;
+    pm::ui::SurfacePad previewPad{.box={680,316,244,180}};
     int chosen=Down;
+    void ensurePreview(){
+        int note=noteFor(std::min(chosen,strokes-1));auto route=book().route(note);
+        auto source=book().recipe(route.assigned()?route.index:0);
+        if(note==previewNote&&std::equal(std::begin(source.v),std::end(source.v),std::begin(previewSource.v)))return;
+        previewNote=note;previewSource=previewRecipe=source;previewVelocity=int(source[execution::Velocity]);
+    }
+    void editPreview(int field,double value){
+        ensurePreview();previewRecipe.set(field,value);
+        if(field==execution::Velocity)previewVelocity=int(previewRecipe[field]);
+        dirty=true;
+    }
+    void auditionPreview(){ensurePreview();surfaceRecipe=previewRecipe;surfaceVelocity=previewVelocity;surfaceAudition=true;dirty=true;}
+    pm::ui::SurfacePad::State previewState()const{
+        auto& q=previewRecipe;return {book().surface(0,0),0,1,q[execution::X],q[execution::Y],q[execution::XVar],q[execution::YVar],q[execution::Rotation],bool(q[execution::Shape])};
+    }
+    void previewEvent(pm::ui::SurfacePad::Event event,double value,double other){
+        using Pad=pm::ui::SurfacePad;
+        switch(event){
+        case Pad::Position:editPreview(execution::X,value);editPreview(execution::Y,other);break;
+        case Pad::Variation:editPreview(execution::XVar,value);editPreview(execution::YVar,other);break;
+        case Pad::Rotation:editPreview(execution::Rotation,value);break;
+        case Pad::Shape:editPreview(execution::Shape,value);break;
+        case Pad::Audition:auditionPreview();break;
+        case Pad::Face:break; // The ridged strip is one physical surface.
+        }
+        dirty=true;
+    }
     int menuId(int i) const {return menu==0?order[i]:i;}
     art::Pose pose;
     Flash flash;
@@ -146,7 +197,7 @@ public:
         pose.pathSize=0;
         rebuild();
     }
-    Panel() { updatePose(); }
+    Panel() { studioPanel.options.instrumentOwned=true;updatePose(); }
     void animate() {
         if(!pose.motion) return;
         // At rest on the first ridge, the packed movement is exactly zero.
@@ -176,6 +227,7 @@ public:
     }
     bool wheel(int x,int y,double steps) {
         if(menu>=0) return true;
+        if(!keyEditor.open()&&previewPad.scroll(x,y,steps,previewState(),[&](auto e,double v,double o){previewEvent(e,v,o);})){dirty=true;return true;}
         if (pm::ui::Piano::frame.contains(x,y)) {shift=keyboard().wheel(steps);dirty=true;}
         else if (pose.threeD && viewport.contains(x,y)) {
             pose.zoom=std::clamp(pose.zoom+float(.095*steps),.6f,1.8f);
@@ -184,6 +236,7 @@ public:
         return true;
     }
     void feedback(unsigned i,float v) {
+        if(i>=execution::first){if(i<execution::end)executionData[i-execution::first]=execution::clean(i,v);dirty=true;return;}
         if (i>=total) return;
         v=clean(i,v);
         if(i>=depthStart){depths[i]=v;dirty=true;return;}
@@ -219,7 +272,7 @@ public:
     }
     bool sustained(int note)const{
         auto r=book().route(note);
-        return r.assigned()?book().read(r)[pm::play::Gesture]==Roll:!r.silent()&&isRoll(note);
+        return r.assigned()?book().recipe(r.index)[execution::Repeat]!=0:!r.silent()&&isRoll(note);
     }
     int letter(unsigned key,bool press) {
         if (key>=128) return -1;
@@ -241,7 +294,7 @@ public:
         for(int i=0;i<pads;++i) if(releaseKey[int(keys[i])] && held[int(keys[i])]) send(keyOff+noteFor(i));
         if(padRoll>=0) send(keyOff+padRoll);
         for(bool& k:held) k=false;
-        drag=padRoll=menu=hover=-1;
+        drag=padRoll=menu=hover=editHold=-1;
         input.cancel();keyEditor.drag=-1;cancelPiano();
         rotating=scrolling=false;dirty=true;
     }
@@ -249,8 +302,26 @@ public:
         for (int i=0; i<pads; ++i) if (pad(i).contains(x,y)) return i;
         return -1;
     }
+    bool placeDraftOnScene(int x,int y) {
+        art::Point point;
+        int hit=scene.locate(x,y,pose.threeD,point);
+        if(hit==0&&supportsSurface(int(values[Model]))) {
+            keyEditor.draft.place(127*point.along,64+63*point.side);
+            return true;
+        }
+        // Other constructions retain the main viewport's along-ridge mapping.
+        // Rim/tool clicks audition the draft without inventing a second face.
+        if(scene.pick(x,y,pose.threeD)<0)return false;
+        if(hit!=1&&!supportsSurface(int(values[Model])))
+            keyEditor.draft.place(position(x)*1.27,keyEditor.draft.recipe[execution::Y]);
+        return true;
+    }
     template<class Write>
     void move(int x,int y, Write write) {
+        if(drag==-5){previewPad.move(x,y,previewState(),[&](auto e,double v,double o){previewEvent(e,v,o);});dirty=true;return;}
+        if(drag==-4&&keyEditor.open()&&keyEditor.sceneEdit){
+            placeDraftOnScene(x,y);dirty=true;return;
+        }
         if(keyEditor.move(x,y,book(),write)){dirty=true;return;}
         if(drag==-3){
             pointPad.move(x,y,pointData(),write);
@@ -296,15 +367,25 @@ public:
     int down(int x,int y,bool right, Write write) {
         dirty=true;
         input.cancel();
-        if(menu<0){
-            if(int midi=keyboard().configAt(x,y);midi>=0){
-                keyEditor.choose(midi,0);
-                pointPad.open=false;
+        if(keyEditor.open()&&keyEditor.sceneEdit&&viewport.contains(x,y)){
+            keyEditor.ensure(book());
+            if(right)keyEditor.audition=true;
+            else if(placeDraftOnScene(x,y)){drag=-4;keyEditor.audition=true;}
+            return -1;
+        }
+        if(!keyEditor.open()&&menu<0){
+            ensurePreview();
+            if(previewEditBox.contains(x,y)){keyEditor.choose(previewNote,0);return -1;}
+            if(previewVelocityBox.contains(x,y)){input.begin(previewTag+execution::Velocity,pm::ui::Entry::Value);return -1;}
+            if(previewPad.down(x,y,right,previewState(),[&](auto e,double v,double o){previewEvent(e,v,o);},pm::ui::shiftDialDrag)){
+                if(previewPad.drag>=0)drag=-5;
                 return -1;
             }
-            if(keyEditor.open()&&pose.threeD&&!pose.surface&&viewport.contains(x,y))return -1;
-            bool viewControl=std::any_of(std::begin(views),std::end(views),[&](Rect r){return r.contains(x,y);});
-            viewControl|=modes[0].contains(x,y)||modes[1].contains(x,y);
+        }
+        bool viewControl=std::any_of(std::begin(views),std::end(views),[&](Rect r){return r.contains(x,y);});
+        viewControl|=modes[0].contains(x,y)||modes[1].contains(x,y);
+        if(keyEditor.open()&&keyEditor.down(x,y,right,input,book(),write,viewControl))return -1;
+        if(menu<0){
             if(keyEditor.down(x,y,right,input,book(),write,viewControl))return -1;
         }
         if (panic.contains(x,y)) {menu=-1;return uiStop;}
@@ -341,6 +422,12 @@ public:
             return -1;
         }
         if (viewport.contains(x,y)) {
+            if(right){
+                ensurePreview();surfaceRecipe=previewRecipe;surfaceVelocity=previewVelocity;
+                art::Point pt;float along=position(x)*.01f,side=0;
+                if(scene.locate(x,y,pose.threeD,pt,true)==0){along=pt.along;side=pt.side;}
+                surfaceRecipe.set(execution::X,127*along);surfaceRecipe.set(execution::Y,64+63*side);surfaceAudition=true;return -1;
+            }
             art::Point pt;
             int hit=pose.surface?scene.locate(x,y,pose.threeD,pt):scene.pick(x,y,pose.threeD);
             if(!right && hit==1) return first+Knock;
@@ -361,7 +448,7 @@ public:
             write(Model,float(kits[i].model));
             return -1;
         }
-        if(pose.surface&&pointPad.down(x,y,right,pointData(),input,write)){
+        if(false&&pointPad.down(x,y,right,pointData(),input,write)){
             if(pointPad.drag>=0)drag=-3;
             return -1;
         }
@@ -369,11 +456,6 @@ public:
             if(right)chosen=0;
             else{drag=-2;turn={y,float(chosen)};}
             return -1;
-        }
-        for(int j=pose.surface?3:1;j<4;++j){
-            int i=quick(j),var=depthId(i);
-            if(var<0)continue;
-            if(playPress(x,y,right,input,turn,drag,j,i,get(i),defaults[i],units(i),var,get(var),write))return -1;
         }
         for(int i:assignable) {
             if(!visible(i)) continue;
@@ -402,7 +484,7 @@ public:
             return -1;
         }
         if(beginPiano(x,y)) {
-            pianoStart=Clock::now();
+            pianoStart=Clock::now();editHold=pianoNote;
             return -1;
         }
         int n=pm::ui::dockName.contains(x,y)?chosen:surface(x,y);
@@ -412,6 +494,9 @@ public:
         return key;
     }
     int hold(Clock::time_point now) {
+        if(!scrolling&&editHold>=0&&now-pianoStart>std::chrono::milliseconds(500)){
+            int stopNote=padRoll>=0?keyOff+padRoll:-1;keyEditor.choose(editHold,0);editHold=padRoll=pianoNote=-1;dirty=true;return stopNote;
+        }
         if(!scrolling && (pianoNote!=manual||book().route(pianoNote).assigned()) && sustained(pianoNote) && padRoll<0 &&
            now-pianoStart>std::chrono::milliseconds(105)) {
             padRoll=pianoNote;
@@ -421,7 +506,8 @@ public:
         return -1;
     }
     int up(int x,int y) {
-        keyEditor.drag=-1;
+        editHold=-1;
+        keyEditor.drag=-1;previewPad.up();
         int note=endPiano(x,y);
         drag=pianoNote=-1; rotating=scrolling=false; dirty=true;
         if(padRoll>=0) {note=keyOff+padRoll;padRoll=-1;return note;}
@@ -436,3 +522,4 @@ public:
     }
 };
 } // namespace surco
+

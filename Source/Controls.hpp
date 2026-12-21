@@ -59,7 +59,7 @@ constexpr Spec originalSpecs[]={
     {"Damping","grip","%",0,100,0}, {"Center","center","%",0,100,50},
     {"Pressure","pressure","%",0,100,50}, {"Speed","speed","%",25,250,100},
     {"Length","travel","%",15,120,100}, {"Angle","angle","deg",5,85,45},
-    {"Body","body","%",0,150,100}, {"Scraper","rasp","%",0,150,100},
+    {"Body level","body","%",0,150,100}, {"Scraper level","rasp","%",0,150,100},
     {"Pan","pan","%",-100,100,0}, {"Humanize","variation","%",0,100,38},
     {"Roll rate","division","",0,4,2}, {"Tempo","tempo","bpm",39,240,39},
     {"Room","room","%",0,100,10}, {"Output","output","dB",-36,6,-3},
@@ -82,19 +82,23 @@ constexpr bool isMap(unsigned i) {return (i>=mapStart && i<Surface) || i==latera
 constexpr bool isInput(unsigned i) {return i<count || (i>=Surface && i<=Lean);}
 constexpr int mapId(int i) {return i==Lateral?lateralMap:i==Lean?leanMap:mapStart+i;}
 constexpr int mappedControl(int i) {return i==lateralMap?Lateral:i==leanMap?Lean:i-mapStart;}
-constexpr auto assignable=[] {
-    std::array<int,Model+2> ids{};
-    for(int i=0;i<Model;++i) ids[i]=i;
-    ids[Model]=Lateral; ids[Model+1]=Lean;
-    return ids;
-}();
+constexpr bool executionControl(int i){
+    return i==Grip||i==Center||i==Pressure||i==Speed||i==Travel||i==Angle||i==Variation||i==Division||i==Lateral||i==Lean;
+}
+constexpr bool retired(unsigned i){
+    if(executionControl(int(i))||i==pointShape||i==Room)return true;
+    if(i>=depthStart&&i<Depths::end)return executionControl(Depths::source(i));
+    if(isMap(i))return executionControl(mappedControl(i));
+    return false;
+}
+constexpr std::array<int,7> assignable={Pitch,Ridges,Body,Rasp,Pan,Tempo,Master};
 // Index by host parameter ID, leaving gaps for readbacks and CC assignments.
 // Route codes 1..120 represent CC0..119. Zero restores the default.
 using Routes=std::array<int,Lean+1>;
 inline int controller(const Routes& routes,int i,int last=Lean) {
     if(i>last) return -1;
     if(routes[i]) return routes[i]-1;
-    int cc=i==Pressure?20:i==Speed?21:i==Grip?22:i==Travel?23:i==Lateral?25:i==Lean?26:-1;
+    int cc=-1;
     if(cc>=0) for(int j:assignable)
         if(j<=last && routes[j]==cc+1) return -1;
     return cc;
@@ -148,3 +152,4 @@ inline float clean(unsigned i,float v) {
 }
 struct Event { uint32_t frame, size; uint8_t data[3]; };
 } // namespace surco
+

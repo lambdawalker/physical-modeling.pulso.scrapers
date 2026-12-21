@@ -103,6 +103,7 @@ public:
     // A two-by-two resolve prevents thin rims disappearing at laptop scale.
     template<class Surface>
     void paint(Surface& surface) {
+        if(pm::ui::browser::capture(mesh,viewport))return;
         const int x0=surface.pixel(viewport.x);
         const int y0=surface.pixel(viewport.cy()-viewport.h/2);
         const int w=surface.pixel(viewport.w), h=surface.pixel(viewport.h);
@@ -116,11 +117,11 @@ public:
             for (int x=0;x<w;++x) {
                 const auto* src=pixels.data()+srcY*rw+x*rw/w;
                 if (aa==1) {
-                    if (*src) dst[x]=*src;
+                    if (*src) dst[x]=pm::ui::compositeRGB(*src,dst[x]);
                 } else {
                     unsigned rb=0,g=0;
                     for (int offset:{0,1,rw,rw+1}) {
-                        unsigned rgb=src[offset]?src[offset]:dst[x];
+                        unsigned rgb=pm::ui::compositeRGB(src[offset],dst[x]);
                         rb+=rgb&0xff00ff;
                         g+=rgb&0xff00;
                     }

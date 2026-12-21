@@ -17,6 +17,9 @@ int main(){
  assert(panel.down(x,y,false,write)<0);panel.move(x+12,y,write);panel.up(x+12,y);assert(panel.keyEditor.open()&&panel.book().recipe(0)[execution::Pressure]==original);
  panel.down(x,y,true,write);assert(panel.keyEditor.audition);panel.keyEditor.audition=false;
  assert(panel.keyEditor.draft.save(panel.book(),write));assert(panel.book().recipe(0)[execution::Pressure]==89);panel.keyEditor.cancel();assert(!panel.keyEditor.open());
+ auto oldEdit=panel.keyboard().configure(36);panel.down(oldEdit.cx(),oldEdit.cy(),false,write);assert(!panel.keyEditor.open());panel.up(oldEdit.cx(),oldEdit.cy());
+ auto key=panel.keyboard().keys[36].rect;panel.down(key.cx(),key.y+key.h-4,false,write);panel.hold(Clock::now()+std::chrono::milliseconds(600));assert(panel.keyEditor.open()&&panel.keyEditor.note==36);panel.keyEditor.cancel();panel.up(key.cx(),key.cy());
+ auto oldQuick=pm::ui::dockDial(1).knob;panel.down(oldQuick.cx(),oldQuick.cy(),false,write);assert(panel.drag<0);panel.up(oldQuick.cx(),oldQuick.cy());
  for(int id:assignable)assert(panel.visible(id));
  for(int id:{Center,Pressure,Speed,Travel,Angle,Grip,Variation,Division,Lateral,Lean,Room})assert(!panel.visible(id));
  panel.chosen=Down;assert(panel.down(viewport.cx(),viewport.cy(),true,write)<0&&panel.surfaceAudition);panel.up(0,0);assert(panel.letter('q',true)==first+Down);panel.blur([](int){});

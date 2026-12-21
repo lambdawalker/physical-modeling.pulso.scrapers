@@ -82,10 +82,6 @@ public:
         };
         return {0,pointShape,int(get(pointShape)),axis(Center),axis(Lateral)};
     }
-    int quick(int j) const{
-        const int controls[]={Pitch,Pan,Master};
-        return controls[j-1];
-    }
     pm::ui::PianoLabel pianoLabel(int n)const{
         auto now=Clock::now();
         constexpr const char* marks[]={"D","U","SD","SU","MD","MU","CD","CU","K","TD","TU","S","T","F","M","R","BD","BU","Sw","Fl","LT"};
@@ -96,6 +92,11 @@ public:
         return {n,shortcut,k>=strokes?"P":marks[k],k>=strokes,false,flash.intensity(now,.26)>0&&flash.key()==k,k==chosen,0};
     }
     pm::ui::ExecutionEditor<execution::Book,execution::Draft> keyEditor;
+    void keyName(int note,char* text)const{
+        auto route=book().route(note);
+        if(route.assigned())book().name(route,text);
+        else std::snprintf(text,25,"%s",route.silent()?"Silent":action(note)>=0?padName(action(note)):"Unassigned");
+    }
     float executionData[execution::size]{};
     execution::Book book()const{return execution::book(depths,executionData,values.data());}
     float depths[total]{};
@@ -325,12 +326,6 @@ public:
         viewControl|=modes[0].contains(x,y)||modes[1].contains(x,y);
         if(keyEditor.open()&&keyEditor.down(x,y,right,input,book(),write,viewControl))return -1;
         if(menu<0){
-            if(int midi=keyboard().configAt(x,y);midi>=0){
-                keyEditor.choose(midi,0);
-                pointPad.open=false;
-                return -1;
-            }
-
             if(keyEditor.down(x,y,right,input,book(),write,viewControl))return -1;
         }
         if (panic.contains(x,y)) {menu=-1;return uiStop;}
@@ -401,11 +396,6 @@ public:
             if(right)chosen=0;
             else{drag=-2;turn={y,float(chosen)};}
             return -1;
-        }
-        for(int j=1;j<4;++j){
-            int i=quick(j),var=depthId(i);
-            if(var<0)continue;
-            if(playPress(x,y,right,input,turn,drag,j,i,get(i),defaults[i],units(i),var,get(var),write))return -1;
         }
         for(int i:assignable) {
             if(!visible(i)) continue;

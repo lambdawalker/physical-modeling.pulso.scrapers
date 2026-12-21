@@ -13,7 +13,12 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+deco
   await page.goto(`http://127.0.0.1:${server.address().port}/index.html`);await page.locator('#start').click();await page.waitForFunction(()=>document.querySelector('#status').textContent==='Ready',null,{timeout:60000});
   await page.locator('canvas').focus();await page.keyboard.press('q');await page.waitForFunction(()=>window.peak>1e-6);
   await page.selectOption('#view','html');await page.waitForFunction(()=>!document.querySelector('#view').disabled);await page.locator('.controls-panel .knob').first().waitFor();
+  const slot=page.locator('.slot-strip .slot-card[data-slot]'),preset=page.locator('.drum-preset');assert.equal(await slot.count(),1,'Surco has one physical scraper');
+  const initialPreset=await preset.inputValue(),nextPreset=await preset.locator('option').nth(1).getAttribute('value');
+  for(const id of [nextPreset,initialPreset]){await preset.selectOption(id);await page.waitForFunction(()=>document.querySelector('.slot-strip .slot-card[data-slot]')?.getAttribute('aria-label').includes(document.querySelector('.drum-preset').selectedOptions[0].textContent));}
+  assert((await slot.innerText()).includes('GOURD'),'The native scraper preset code is displayed');
   const baseline=await page.evaluate(()=>window.testNode.getParameterValues(false));
+  const vibration=page.getByRole('button',{name:'Vibration',exact:true}),motion=await vibration.getAttribute('aria-pressed');assert(['true','false'].includes(motion));await vibration.click();assert.equal(await vibration.getAttribute('aria-pressed'),String(motion!=='true'));await vibration.click();assert.equal(await vibration.getAttribute('aria-pressed'),motion);assert.deepEqual(await page.evaluate(()=>window.testNode.getParameterValues(false)),baseline,'View toggles must not write sound parameters');
   const silence=async()=>{await page.evaluate(()=>{for(let c=0;c<16;c++)window.testNode.scheduleEvents({type:'wam-midi',time:0,data:{bytes:[0xb0|c,120,0]}});});await page.waitForTimeout(180);await page.evaluate(()=>window.peak=0);};
   const aim=page.getByRole('region',{name:'Audition surface'});await aim.waitFor();assert.equal(await aim.locator('[data-surface]').count(),1);assert.equal(await aim.locator('[data-surface]').textContent(),'S1');
   const outline=await aim.locator('.surface-outline').getAttribute('d');assert.equal(outline,'M0,0L0,300L300,300L300,0Z','The curved ridge uses its rectangular unwrapped chart');

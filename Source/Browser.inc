@@ -26,7 +26,9 @@ void browserLayout(bool catalog) override {
   for(int f=0;f<fx::globalCount;f++)EM_ASM({Module.surcoCatalog.categories[$0]=(['Room','FX','Recording']);},p.global(f));
   for(int f=0;f<pm::model::fields;f++)if(p.options.exposes(f))EM_ASM({Module.surcoCatalog.categories[$0]=(['Model','Studio','Outputs']);},p.options.base+f);
  }
- EM_ASM({Module.surcoLayout=({slot:0,count:1,max:1,profile:$0,profileNote:$1,catalog:Module.surcoCatalog,studio:Module.pulsoStudio,recording:Module.pulsoRecording,key:Module.pulsoExecution,camera:{yaw:$2,pitch:$3,zoom:$4,x:$5,y:$6,focus:!!$7},work:{groove:$8,tempo:$9,grooves:[]}});},panel.values[Model],noteFor(std::min(panel.chosen,strokes-1)),panel.pose.yaw,panel.pose.pitch,panel.pose.zoom,panel.pose.pan.x,panel.pose.pan.y,browserFocus,browserGroove,Tempo);
+ constexpr const char* codes[]={"GOURD","GUIC","MER PRO","MER MID","MULTI F","RESIN S","RESIN T","FISH","RECO 3","RECO 4","GUAC","MULTI R"};
+ static_assert(std::size(codes)==std::size(profiles));
+ EM_ASM({Module.surcoLayout=({slot:0,count:1,max:1,slots:[{name:UTF8ToString($10),code:UTF8ToString($12)}],profile:$0,profileNote:$1,catalog:Module.surcoCatalog,studio:Module.pulsoStudio,recording:Module.pulsoRecording,key:Module.pulsoExecution,camera:{yaw:$2,pitch:$3,zoom:$4,x:$5,y:$6,focus:!!$7,vibration:!!$11,hands:false},work:{groove:$8,tempo:$9,grooves:[]}});},panel.values[Model],noteFor(std::min(panel.chosen,strokes-1)),panel.pose.yaw,panel.pose.pitch,panel.pose.zoom,panel.pose.pan.x,panel.pose.pan.y,browserFocus,browserGroove,Tempo,profiles[int(panel.values[Model])].name,panel.pose.motion,codes[int(panel.values[Model])]);
  const auto& q=panel.previewRecipe;
  EM_ASM({Module.surcoLayout.aim=({x:$0,y:$1,velocity:$2,face:1,spreadX:$3,spreadY:$4,rotation:$5,variationShape:$6,surfaces:[Object.assign({id:1,label:'Ridged strip'},Module.pulsoSurface)]});},q[execution::X],q[execution::Y],panel.previewVelocity,q[execution::XVar],q[execution::YVar],q[execution::Rotation],q[execution::Shape]);
  for(const char* name:grooves)EM_ASM({Module.surcoLayout.work.grooves.push(UTF8ToString($0));},name);

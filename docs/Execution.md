@@ -60,6 +60,9 @@ the same five native phrase keys. Library offers the six native construction
 presets; recording A/B, save/recall, microphone placement and graphs remain in
 the shared recording panels. Camera position and stage folding persist in the
 browser. Keyboard performance remains available in both renderers. Native
+slot metadata identifies the single scraper by its current construction preset;
+Body and Scraper recording buses do not create additional instrument slots.
+The browser motion toggle reflects the native scene state. Native
 microphone-pattern overlays use premultiplied alpha through antialiasing, keeping
 the polar lobe translucent on the scene background and over the instrument.
 Rendered capsules use the DSP's body envelope and centimeter distance, including

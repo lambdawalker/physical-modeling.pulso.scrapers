@@ -17,6 +17,8 @@ using pm::ui::Dial;
 using Clock=std::chrono::steady_clock;
 
 
+constexpr Rect previewEditBox{936,308,142,28},previewVelocityBox{944,360,134,28};
+constexpr int previewTag=60000;
 constexpr Rect panic{954,14,150,38};
 constexpr Rect kit(int i) {return {433+86*i,14,82,38};}
 constexpr Rect pad(int n) {
@@ -108,6 +110,9 @@ public:
     float get(int i)const{return i>=execution::first?(i<execution::end?executionData[i-execution::first]:0):i>=depthStart?depths[i]:isMap(i)?float(routes[mappedControl(i)]):values[i];}
     bool visible(int i) const {return !retired(i)&&i<=lastAssignable(values);}
     template<class Write>void type(unsigned key,Write write){
+        if(input.active()&&input.id>=previewTag&&input.id<previewTag+execution::Fields){
+            input.key(key,[&](int id,float value){editPreview(id-previewTag,value);},[](int,int){});dirty=true;return;
+        }
         if(keyEditor.type(key,input,book(),write)){dirty=true;return;}
         dirty=true;
         // A roll rate is a musical division. Accept the label or its denominator.
@@ -137,7 +142,38 @@ public:
         });
     }
     bool surfaceAudition=false;execution::Recipe surfaceRecipe;
+    int surfaceVelocity=108;
+    execution::Recipe previewRecipe,previewSource;
+    int previewNote=-1,previewVelocity=108;
+    pm::ui::SurfacePad previewPad{.box={680,316,244,180}};
     int chosen=Down;
+    void ensurePreview(){
+        int note=noteFor(std::min(chosen,strokes-1));auto route=book().route(note);
+        auto source=book().recipe(route.assigned()?route.index:0);
+        if(note==previewNote&&std::equal(std::begin(source.v),std::end(source.v),std::begin(previewSource.v)))return;
+        previewNote=note;previewSource=previewRecipe=source;previewVelocity=int(source[execution::Velocity]);
+    }
+    void editPreview(int field,double value){
+        ensurePreview();previewRecipe.set(field,value);
+        if(field==execution::Velocity)previewVelocity=int(previewRecipe[field]);
+        dirty=true;
+    }
+    void auditionPreview(){ensurePreview();surfaceRecipe=previewRecipe;surfaceVelocity=previewVelocity;surfaceAudition=true;dirty=true;}
+    pm::ui::SurfacePad::State previewState()const{
+        auto& q=previewRecipe;return {book().surface(0,0),0,1,q[execution::X],q[execution::Y],q[execution::XVar],q[execution::YVar],q[execution::Rotation],bool(q[execution::Shape])};
+    }
+    void previewEvent(pm::ui::SurfacePad::Event event,double value,double other){
+        using Pad=pm::ui::SurfacePad;
+        switch(event){
+        case Pad::Position:editPreview(execution::X,value);editPreview(execution::Y,other);break;
+        case Pad::Variation:editPreview(execution::XVar,value);editPreview(execution::YVar,other);break;
+        case Pad::Rotation:editPreview(execution::Rotation,value);break;
+        case Pad::Shape:editPreview(execution::Shape,value);break;
+        case Pad::Audition:auditionPreview();break;
+        case Pad::Face:break; // The ridged strip is one physical surface.
+        }
+        dirty=true;
+    }
     int menuId(int i) const {return menu==0?order[i]:i;}
     art::Pose pose;
     Flash flash;
@@ -191,6 +227,7 @@ public:
     }
     bool wheel(int x,int y,double steps) {
         if(menu>=0) return true;
+        if(!keyEditor.open()&&previewPad.scroll(x,y,steps,previewState(),[&](auto e,double v,double o){previewEvent(e,v,o);})){dirty=true;return true;}
         if (pm::ui::Piano::frame.contains(x,y)) {shift=keyboard().wheel(steps);dirty=true;}
         else if (pose.threeD && viewport.contains(x,y)) {
             pose.zoom=std::clamp(pose.zoom+float(.095*steps),.6f,1.8f);
@@ -265,12 +302,25 @@ public:
         for (int i=0; i<pads; ++i) if (pad(i).contains(x,y)) return i;
         return -1;
     }
+    bool placeDraftOnScene(int x,int y) {
+        art::Point point;
+        int hit=scene.locate(x,y,pose.threeD,point);
+        if(hit==0&&supportsSurface(int(values[Model]))) {
+            keyEditor.draft.place(127*point.along,64+63*point.side);
+            return true;
+        }
+        // Other constructions retain the main viewport's along-ridge mapping.
+        // Rim/tool clicks audition the draft without inventing a second face.
+        if(scene.pick(x,y,pose.threeD)<0)return false;
+        if(hit!=1&&!supportsSurface(int(values[Model])))
+            keyEditor.draft.place(position(x)*1.27,keyEditor.draft.recipe[execution::Y]);
+        return true;
+    }
     template<class Write>
     void move(int x,int y, Write write) {
+        if(drag==-5){previewPad.move(x,y,previewState(),[&](auto e,double v,double o){previewEvent(e,v,o);});dirty=true;return;}
         if(drag==-4&&keyEditor.open()&&keyEditor.sceneEdit){
-            art::Point pt;float along=position(x)*.01f,side=0;
-            if(scene.locate(x,y,pose.threeD,pt,true)==0){along=pt.along;side=pt.side;}
-            keyEditor.draft.place(127*along,64+63*side);dirty=true;return;
+            placeDraftOnScene(x,y);dirty=true;return;
         }
         if(keyEditor.move(x,y,book(),write)){dirty=true;return;}
         if(drag==-3){
@@ -318,10 +368,20 @@ public:
         dirty=true;
         input.cancel();
         if(keyEditor.open()&&keyEditor.sceneEdit&&viewport.contains(x,y)){
+            keyEditor.ensure(book());
             if(right)keyEditor.audition=true;
-            else{drag=-4;move(x,y,write);}return -1;
+            else if(placeDraftOnScene(x,y)){drag=-4;keyEditor.audition=true;}
+            return -1;
         }
-        if(!keyEditor.open()&&Rect{680,330,400,38}.contains(x,y)){keyEditor.choose(noteFor(std::min(chosen,strokes-1)),0);return -1;}
+        if(!keyEditor.open()&&menu<0){
+            ensurePreview();
+            if(previewEditBox.contains(x,y)){keyEditor.choose(previewNote,0);return -1;}
+            if(previewVelocityBox.contains(x,y)){input.begin(previewTag+execution::Velocity,pm::ui::Entry::Value);return -1;}
+            if(previewPad.down(x,y,right,previewState(),[&](auto e,double v,double o){previewEvent(e,v,o);},pm::ui::shiftDialDrag)){
+                if(previewPad.drag>=0)drag=-5;
+                return -1;
+            }
+        }
         bool viewControl=std::any_of(std::begin(views),std::end(views),[&](Rect r){return r.contains(x,y);});
         viewControl|=modes[0].contains(x,y)||modes[1].contains(x,y);
         if(keyEditor.open()&&keyEditor.down(x,y,right,input,book(),write,viewControl))return -1;
@@ -363,7 +423,7 @@ public:
         }
         if (viewport.contains(x,y)) {
             if(right){
-                auto route=book().route(noteFor(std::min(chosen,strokes-1)));surfaceRecipe=book().recipe(route.assigned()?route.index:0);
+                ensurePreview();surfaceRecipe=previewRecipe;surfaceVelocity=previewVelocity;
                 art::Point pt;float along=position(x)*.01f,side=0;
                 if(scene.locate(x,y,pose.threeD,pt,true)==0){along=pt.along;side=pt.side;}
                 surfaceRecipe.set(execution::X,127*along);surfaceRecipe.set(execution::Y,64+63*side);surfaceAudition=true;return -1;
@@ -447,7 +507,7 @@ public:
     }
     int up(int x,int y) {
         editHold=-1;
-        keyEditor.drag=-1;
+        keyEditor.drag=-1;previewPad.up();
         int note=endPiano(x,y);
         drag=pianoNote=-1; rotating=scrolling=false; dirty=true;
         if(padRoll>=0) {note=keyOff+padRoll;padRoll=-1;return note;}

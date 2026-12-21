@@ -184,7 +184,7 @@ int main(int argc,char** argv) {
             }
         }
         audio->play(p.hold(Clock::now()));
-        if(p.surfaceAudition){p.surfaceAudition=false;audio->engine.drafts.push({p.surfaceRecipe,108});}
+        if(p.surfaceAudition){p.surfaceAudition=false;audio->engine.drafts.push({p.surfaceRecipe,p.surfaceVelocity});}
         if(p.keyEditor.audition){p.keyEditor.audition=false;p.keyEditor.ensure(p.book());audio->engine.drafts.push({p.keyEditor.draft.recipe,108});}
         for (unsigned i=0; i<2; ++i) p.feedback(count+i,audio->hits[i].load());
         p.feedback(ContactInfo,audio->hits[2].load());

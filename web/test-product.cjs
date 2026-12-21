@@ -14,10 +14,31 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+deco
   await page.locator('canvas').focus();await page.keyboard.press('q');await page.waitForFunction(()=>window.peak>1e-6);
   await page.selectOption('#view','html');await page.waitForFunction(()=>!document.querySelector('#view').disabled);await page.locator('.controls-panel .knob').first().waitFor();
   const baseline=await page.evaluate(()=>window.testNode.getParameterValues(false));
+  const silence=async()=>{await page.evaluate(()=>{for(let c=0;c<16;c++)window.testNode.scheduleEvents({type:'wam-midi',time:0,data:{bytes:[0xb0|c,120,0]}});});await page.waitForTimeout(180);await page.evaluate(()=>window.peak=0);};
+  const aim=page.getByRole('region',{name:'Audition surface'});await aim.waitFor();assert.equal(await aim.locator('[data-surface]').count(),1);assert.equal(await aim.locator('[data-surface]').textContent(),'S1');
+  const outline=await aim.locator('.surface-outline').getAttribute('d');assert.equal(outline,'M0,0L0,300L300,300L300,0Z','The curved ridge uses its rectangular unwrapped chart');
+  await aim.getByRole('spinbutton',{name:'Strike X',exact:true}).fill('42');await aim.getByRole('spinbutton',{name:'Strike X',exact:true}).press('Tab');
+  await aim.getByRole('spinbutton',{name:'Strike Y',exact:true}).fill('93');await aim.getByRole('spinbutton',{name:'Strike Y',exact:true}).press('Tab');
+  await aim.getByRole('button',{name:'Rectangle variation',exact:true}).click();await aim.getByRole('button',{name:'Show actual hitting surface',exact:true}).click();assert.equal(await aim.getByRole('button',{name:'Rectangle variation',exact:true}).getAttribute('aria-pressed'),'true');assert.equal(await aim.locator('.surface-outline').getAttribute('d'),outline);
+  await aim.getByRole('button',{name:'Position variation',exact:true}).click();
+  for(const [name,value]of [['X variation value','11'],['Y variation value','23'],['Area angle value','37']]){const input=aim.getByRole('spinbutton',{name,exact:true});await input.fill(value);await input.press('Enter');}
+  await aim.getByRole('button',{name:'Close position variation',exact:true}).click();
+  await page.locator('.piano-bar details summary').click();await page.locator('.piano-bar .velocity').fill('69');await page.locator('.piano-bar .velocity').press('Tab');
+  await silence();await aim.getByRole('button',{name:'Audition',exact:true}).click();await page.waitForFunction(()=>window.peak>1e-6);assert.deepEqual(await page.evaluate(()=>window.testNode.getParameterValues(false)),baseline,'Main audition map must not write profiles or retired globals');
   const key=page.locator('.piano button[data-midi="36"]');await key.click({modifiers:['Control']});const dialog=page.getByRole('dialog',{name:'Execution profile'});await dialog.waitFor();
   assert.equal(await dialog.locator('fieldset').count(),5);assert.equal(await dialog.locator('.pressure-graph').count(),2);
   const pressureCurve=dialog.locator('.pressure-graph .envelope-line').nth(1),curveBefore=await pressureCurve.getAttribute('d');assert(curveBefore.length>100,'Native physical pressure samples must draw the graph');
   const pressure=dialog.getByRole('spinbutton',{name:'Contact pressure value',exact:true});await pressure.fill('73');await pressure.press('Enter');assert.notEqual(await pressureCurve.getAttribute('d'),curveBefore,'Draft pressure must update the native curve');
+  const draftPad=dialog.locator('.execution-surface-pad');assert.equal(await draftPad.locator('.surface-outline').getAttribute('d'),outline);
+  await draftPad.getByRole('button',{name:'Rectangle variation',exact:true}).click();await draftPad.getByRole('button',{name:'Show actual hitting surface',exact:true}).click();assert.equal(await draftPad.getByRole('button',{name:'Rectangle variation',exact:true}).getAttribute('aria-pressed'),'true');assert.deepEqual(await page.evaluate(()=>window.testNode.getParameterValues(false)),baseline);
+  await dialog.getByRole('button',{name:'Edit on 3D instrument',exact:true}).click();const stage=page.locator('.stage-canvas canvas');await stage.scrollIntoViewIfNeeded();const stageBox=await stage.boundingBox();let sounded=false;
+  for(const [x,y]of [[.5,.5],[.35,.5],[.65,.5],[.5,.35],[.5,.65]]){await silence();await page.mouse.click(stageBox.x+x*stageBox.width,stageBox.y+y*stageBox.height);await page.waitForTimeout(120);if(await page.evaluate(()=>window.peak>1e-6)){sounded=true;break;}}
+  assert(sounded,'A visible 3D draft click must audition the current recipe');assert.deepEqual(await page.evaluate(()=>window.testNode.getParameterValues(false)),baseline);
+  await page.getByRole('button',{name:'Return to profile editor',exact:true}).click();await dialog.waitFor();assert.equal(await pressure.inputValue(),'73');
+  const draftXY=await draftPad.locator('.surface-values input').evaluateAll(inputs=>inputs.map(input=>input.value));
+  await dialog.getByRole('button',{name:'Edit on 3D instrument',exact:true}).click();await stage.scrollIntoViewIfNeeded();const sceneBox=await stage.boundingBox();await silence();await page.mouse.click(sceneBox.x+sceneBox.width*.65,sceneBox.y+sceneBox.height*.5,{button:'right'});await page.waitForFunction(()=>window.peak>1e-6);
+  const beforeCamera=await stage.screenshot();await page.mouse.move(sceneBox.x+sceneBox.width*.4,sceneBox.y+sceneBox.height*.5);await page.mouse.down({button:'middle'});await page.mouse.move(sceneBox.x+sceneBox.width*.5,sceneBox.y+sceneBox.height*.6,{steps:6});await page.mouse.up({button:'middle'});await page.waitForTimeout(150);assert(!beforeCamera.equals(await stage.screenshot()),'Middle drag still orbits during draft editing');
+  await page.getByRole('button',{name:'Return to profile editor',exact:true}).click();await dialog.waitFor();assert.deepEqual(await draftPad.locator('.surface-values input').evaluateAll(inputs=>inputs.map(input=>input.value)),draftXY,'Right audition and camera controls must preserve draft position');
   await dialog.getByRole('button',{name:'Audition draft',exact:true}).click();await page.waitForTimeout(100);
   assert.deepEqual(await page.evaluate(()=>window.testNode.getParameterValues(false)),baseline,'Draft audition must not write state');
   await dialog.getByRole('button',{name:'Cancel',exact:true}).click();assert.deepEqual(await page.evaluate(()=>window.testNode.getParameterValues(false)),baseline);
@@ -30,6 +51,6 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+deco
   fs.mkdirSync('preview',{recursive:true});await page.screenshot({path:'preview/Surco-execution-desktop.png',fullPage:true});
   await page.setViewportSize({width:390,height:844});await page.waitForTimeout(250);assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   await key.scrollIntoViewIfNeeded();const bounds=await key.boundingBox(),cdp=await page.context().newCDPSession(page);await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:bounds.x+bounds.width/2,y:bounds.y+bounds.height/2}]});await page.waitForTimeout(650);await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await dialog.waitFor();assert(await dialog.locator('.profile-control-grid').count()>0);await page.screenshot({path:'preview/Surco-execution-mobile.png',fullPage:true});await dialog.getByRole('button',{name:'Cancel',exact:true}).click();
-  assert.deepEqual(errors,[]);console.log('Surco real browser profile transactions, graphs, panels, search and mobile passed');
+  assert.deepEqual(errors,[]);console.log('Surco actual surface maps, local audition, 3D draft audio, camera isolation, profile transactions, graphs, panels and mobile passed');
  }finally{await browser.close();server.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;server.close();});

@@ -6,6 +6,7 @@
 #ifdef PULSO_BROWSER_UI
 #include "studio-panels.hpp"
 #include "execution-editor.hpp"
+#include "surface-map.hpp"
 #endif
 
 START_NAMESPACE_DISTRHO
@@ -54,7 +55,7 @@ class Editor final : public UI {
     }
 
     void flushAudition(){
-        if(panel.surfaceAudition){panel.surfaceAudition=false;std::ostringstream out;out<<108;for(double x:panel.surfaceRecipe.v)out<<" "<<x;setState("executionPreview",out.str().c_str());}
+        if(panel.surfaceAudition){panel.surfaceAudition=false;std::ostringstream out;out<<panel.surfaceVelocity;for(double x:panel.surfaceRecipe.v)out<<" "<<x;setState("executionPreview",out.str().c_str());}
         if(!panel.keyEditor.audition)return;
         panel.keyEditor.audition=false;panel.keyEditor.ensure(panel.book());
         std::ostringstream out;out<<108;for(double x:panel.keyEditor.draft.recipe.v)out<<" "<<x;

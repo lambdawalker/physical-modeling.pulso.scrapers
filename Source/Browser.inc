@@ -11,6 +11,7 @@ void browserLayout(bool catalog) override {
  bool rebuild=catalog||!EM_ASM_INT({return !!Module.surcoCatalog;});
  pm::ui::browser::studio(p,rebuild);pm::ui::browser::recording(p,mic,rebuild,browserVisiblePanel==1);
  pm::ui::browser::execution(panel.keyEditor,panel.book());
+ panel.ensurePreview();pm::ui::browser::surface(panel.book().surface(0,0));
  if(rebuild){
   EM_ASM({Module.surcoCatalog=({groups:{Play:[],Body:[],Mix:[]},owners:{},categories:{},choices:{},profiles:[]});});
   for(int i:assignable){const char* category=i==Pitch||i==Tempo?"Play":i==Ridges?"Body":"Mix";EM_ASM({Module.surcoCatalog.groups[UTF8ToString($0)].push(String($1));Module.surcoCatalog.categories[$1]=([UTF8ToString($0)]);Module.surcoCatalog.owners[$1]=({slot:0});},category,i);}
@@ -26,6 +27,8 @@ void browserLayout(bool catalog) override {
   for(int f=0;f<pm::model::fields;f++)if(p.options.exposes(f))EM_ASM({Module.surcoCatalog.categories[$0]=(['Model','Studio','Outputs']);},p.options.base+f);
  }
  EM_ASM({Module.surcoLayout=({slot:0,count:1,max:1,profile:$0,profileNote:$1,catalog:Module.surcoCatalog,studio:Module.pulsoStudio,recording:Module.pulsoRecording,key:Module.pulsoExecution,camera:{yaw:$2,pitch:$3,zoom:$4,x:$5,y:$6,focus:!!$7},work:{groove:$8,tempo:$9,grooves:[]}});},panel.values[Model],noteFor(std::min(panel.chosen,strokes-1)),panel.pose.yaw,panel.pose.pitch,panel.pose.zoom,panel.pose.pan.x,panel.pose.pan.y,browserFocus,browserGroove,Tempo);
+ const auto& q=panel.previewRecipe;
+ EM_ASM({Module.surcoLayout.aim=({x:$0,y:$1,velocity:$2,face:1,spreadX:$3,spreadY:$4,rotation:$5,variationShape:$6,surfaces:[Object.assign({id:1,label:'Ridged strip'},Module.pulsoSurface)]});},q[execution::X],q[execution::Y],panel.previewVelocity,q[execution::XVar],q[execution::YVar],q[execution::Rotation],q[execution::Shape]);
  for(const char* name:grooves)EM_ASM({Module.surcoLayout.work.grooves.push(UTF8ToString($0));},name);
  EM_ASM({Module.onLayout(Module.surcoLayout);});
 }
@@ -38,7 +41,13 @@ void browserAction(int action,float value,float other) override {
  case 0:case 1:break; // One physical scraper; Body/Scraper are recording buses.
  case 2:write(Model,value);break;
  case 3:{int old=int(std::find(std::begin(order),std::end(order),int(panel.values[Model]))-std::begin(order));write(Model,order[(old+(value<0?int(std::size(order))-1:1))%int(std::size(order))]);break;}
- case 7:play(noteFor(std::min(panel.chosen,strokes-1)));break;
+ case 4:panel.editPreview(execution::X,value);panel.editPreview(execution::Y,other);break;
+ case 5:panel.editPreview(execution::Velocity,value);break;
+ case 6:break; // One actual ridged surface, S1.
+ case 7:panel.auditionPreview();flushAudition();break;
+ case 15:panel.editPreview(execution::XVar,value);panel.editPreview(execution::YVar,other);break;
+ case 16:panel.editPreview(execution::Rotation,value);break;
+ case 17:panel.editPreview(execution::Shape,value);break;
  case 8:browserFocus=!browserFocus;break;
  case 9:panel.pose.resetView();browserFocus=false;break;
  case 10:case 11:panel.pose.motion=!panel.pose.motion;break;

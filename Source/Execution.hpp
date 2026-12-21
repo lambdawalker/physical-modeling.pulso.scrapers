@@ -11,6 +11,7 @@ constexpr int profiles=48,importStart=21,userStart=37,layouts=13,nameWords=8;
 constexpr int words=Fields+nameWords,layoutWords=128+nameWords;
 constexpr int layoutStart=1+profiles*words,initialized=layoutStart+layouts*layoutWords;
 constexpr int size=initialized+1,end=first+size;
+static_assert(first==1066&&end==4564,"Published legacy and canonical host IDs must remain stable");
 inline int id(int p,int f){return first+1+p*words+f;}
 inline int layoutId(int l,int f){return first+layoutStart+l*layoutWords+f;}
 inline float clean(int i,float v){
@@ -60,6 +61,7 @@ struct Book:pm::play::Book {
   // Import authored old values once when the engine first renders. Once
   // initialized, retired automation is inert and canonical storage wins.
   if(!extra[initialized]){
+   if((data-base)[pointShape])q.set(Shape,1);
    for(auto pair:{std::pair{X,surco::Center},std::pair{Pressure,surco::Pressure},std::pair{Angle,surco::Angle},std::pair{Lean,surco::Lean},std::pair{Damp,surco::Grip}})
     if(patch[pair.second]!=surco::defaults[pair.second])q.set(pair.first,pair.first==X?patch[pair.second]*1.27:patch[pair.second]);
    if(patch[surco::Lateral]!=0)q.set(Y,64+patch[surco::Lateral]*.63);

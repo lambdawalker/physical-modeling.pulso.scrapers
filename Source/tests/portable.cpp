@@ -12,6 +12,7 @@ int main(){
  double original=panel.book().recipe(0)[execution::Pressure];panel.keyEditor.draft.edit(execution::Pressure,89);assert(panel.book().recipe(0)[execution::Pressure]==original);
  for(int page=0;page<5;page++){panel.keyEditor.page=page;Draw(output,panel,{1120,800});}
  panel.keyEditor.sceneEdit=true;Draw(output,panel,{1120,800});assert(panel.keyEditor.guide.visible);
+ float previousZoom=panel.pose.zoom;panel.down(views[3].cx(),views[3].cy(),false,write);assert(panel.pose.zoom>previousZoom&&panel.keyEditor.open());Draw(output,panel,{1120,800});
  int x=panel.keyEditor.guide.anchorX,y=panel.keyEditor.guide.anchorY;
  assert(panel.down(x,y,false,write)<0);panel.move(x+12,y,write);panel.up(x+12,y);assert(panel.keyEditor.open()&&panel.book().recipe(0)[execution::Pressure]==original);
  panel.down(x,y,true,write);assert(panel.keyEditor.audition);panel.keyEditor.audition=false;

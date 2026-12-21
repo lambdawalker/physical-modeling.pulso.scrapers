@@ -24,8 +24,8 @@ void ownership(){
  for(int id=0;id<total;id++)if(retired(id)){Engine e;e.prepareProfiles();e.set(id,isMap(id)?120:id==pointShape?1:id>=depthStart?100:specs[id].hi);assert(diff(ref,render(e))==0);}
  for(int id:{Pitch,Ridges,Body,Rasp,Pan,Master,Model,Tool}){Engine e;e.prepareProfiles();e.set(id,id==Model?2:id==Tool?2:id==Master?-24:specs[id].lo);assert(diff(ref,render(e))>.01);}
  Engine a,b;a.set(Tempo,65);b.set(Tempo,173);assert(diff(render(a,30),render(b,30))>.01);
- Engine migrated;migrated.set(Pressure,80);migrated.set(Speed,200);migrated.prepareProfiles();
- assert(migrated.get(ex::id(0,ex::Pressure))==81);assert(migrated.get(ex::id(0,ex::Duration))==172);
+ Engine migrated;migrated.set(Pressure,80);migrated.set(Speed,200);migrated.set(pointShape,1);migrated.prepareProfiles();
+ assert(migrated.get(ex::id(0,ex::Pressure))==81);assert(migrated.get(ex::id(0,ex::Duration))==172);assert(migrated.get(ex::id(0,ex::Shape))==2);
  migrated.set(Pressure,1);migrated.prepareProfiles();assert(migrated.get(ex::id(0,ex::Pressure))==81);
  std::puts("Retained-control response, retired-control inertness and one-time authored-state migration passed");
 }

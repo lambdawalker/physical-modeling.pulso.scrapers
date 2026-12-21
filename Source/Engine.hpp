@@ -21,6 +21,7 @@ class Engine {
     void migrate(){
         if(canonical[execution::initialized])return;
         for(int i=depthStart;i<Depths::end;i++)executionData[i]=depths.patch[i];
+        executionData[pointShape]=float(shape);
         auto b=book();
         for(int p=0;p<execution::profiles;p++){auto q=b.recipe(p);for(int f=0;f<execution::Fields;f++)canonical[execution::id(p,f)-execution::first]=float(q[f]-execution::specs[f].lo+1);}
         canonical[execution::initialized]=1;

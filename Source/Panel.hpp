@@ -321,7 +321,9 @@ public:
             else{drag=-4;move(x,y,write);}return -1;
         }
         if(!keyEditor.open()&&Rect{680,330,400,38}.contains(x,y)){keyEditor.choose(noteFor(std::min(chosen,strokes-1)),0);return -1;}
-        if(keyEditor.open()&&keyEditor.down(x,y,right,input,book(),write))return -1;
+        bool viewControl=std::any_of(std::begin(views),std::end(views),[&](Rect r){return r.contains(x,y);});
+        viewControl|=modes[0].contains(x,y)||modes[1].contains(x,y);
+        if(keyEditor.open()&&keyEditor.down(x,y,right,input,book(),write,viewControl))return -1;
         if(menu<0){
             if(int midi=keyboard().configAt(x,y);midi>=0){
                 keyEditor.choose(midi,0);
@@ -329,8 +331,6 @@ public:
                 return -1;
             }
 
-            bool viewControl=std::any_of(std::begin(views),std::end(views),[&](Rect r){return r.contains(x,y);});
-            viewControl|=modes[0].contains(x,y)||modes[1].contains(x,y);
             if(keyEditor.down(x,y,right,input,book(),write,viewControl))return -1;
         }
         if (panic.contains(x,y)) {menu=-1;return uiStop;}

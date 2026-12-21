@@ -353,6 +353,7 @@ public:
             text(r.cx(),r.cy()+4,kits[i].name,12,on?bg:ink,1,true);
         }
         g.button(panic,"Stop   /   Space");
+        triggers();
         if(panel.menu<0){
             stage();
             if(panel.keyEditor.open()){
@@ -373,7 +374,7 @@ public:
                 panel.pointPad.paint(g,panel.input,panel.pointData(),true);
             else controls();
         }
-        triggers();menu();
+        menu();
         if(panel.stripVisible())panel.studioPanel.paint(g,panel.micStrip());
 #ifndef SURCO_PORTABLE_UI
         cairo_restore(c);

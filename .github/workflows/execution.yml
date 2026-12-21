@@ -17,7 +17,7 @@ jobs:
           version: '0.13.6'
       - name: Build native DSP, host adapters and profile editor
         run: |
-          git submodule update --init --depth 1 Source/DPF Source/vendor/pulso/common Source/vendor/pulso/art Source/vendor/bgfx
+          git submodule update --init --recursive --depth 1 Source/DPF Source/vendor/pulso/common Source/vendor/pulso/art Source/vendor/bgfx
           sudo apt-get update
           sudo apt-get install -y libgl1-mesa-dev libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxinerama-dev libxfixes-dev libsdl2-dev libasound2-dev libjack-jackd2-dev fonts-dejavu-core
           uv run Source/vendor/pulso/common/tools/generate_includes.py . --out Source/standalone --fonts-only

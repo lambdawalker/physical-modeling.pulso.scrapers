@@ -148,7 +148,7 @@ int main(int argc,char** argv) {
                     pm::ui::editorKey(e.key.keysym.sym,SDLK_KP_0,SDLK_KP_1,SDLK_KP_ENTER,SDLK_KP_PERIOD,SDLK_KP_MINUS),write)){
                 p.cameraChanged();
             }else if((e.type==SDL_MOUSEBUTTONDOWN||e.type==SDL_MOUSEBUTTONUP)&&
-                     p.studioPanel.mouse(p.micStrip(),p.stripVisible(),p.pose.threeD,
+                     p.studioPanel.mouse(p.micStrip(),p.stripVisible()||p.keyEditor.sceneEdit,p.pose.threeD,
                          x(e.button.x),y(e.button.y),e.type==SDL_MOUSEBUTTONDOWN,e.button.button==SDL_BUTTON_MIDDLE,
                          SDL_GetModState()&KMOD_SHIFT,SDL_GetModState()&KMOD_CTRL,write)){
                 if(e.type==SDL_MOUSEBUTTONDOWN)p.input.cancel();

@@ -13,17 +13,17 @@ void browserLayout(bool catalog) override {
  pm::ui::browser::execution(panel.keyEditor,panel.book());
  if(rebuild){
   EM_ASM({Module.surcoCatalog=({groups:{Play:[],Body:[],Mix:[]},owners:{},categories:{},choices:{},profiles:[]});});
-  for(int i:assignable){const char* category=i==Pitch||i==Tempo?"Play":i==Ridges?"Body":"Mix";EM_ASM({Module.surcoCatalog.groups[UTF8ToString($0)].push(String($1));Module.surcoCatalog.categories[$1]=[UTF8ToString($0)];Module.surcoCatalog.owners[$1]=({slot:0});},category,i);}
+  for(int i:assignable){const char* category=i==Pitch||i==Tempo?"Play":i==Ridges?"Body":"Mix";EM_ASM({Module.surcoCatalog.groups[UTF8ToString($0)].push(String($1));Module.surcoCatalog.categories[$1]=([UTF8ToString($0)]);Module.surcoCatalog.owners[$1]=({slot:0});},category,i);}
   for(int i:{int(Model),int(Tool),int(Surface)}){
-   EM_ASM({Module.surcoCatalog.groups.Body.push(String($0));Module.surcoCatalog.categories[$0]=['Body','Construction'];Module.surcoCatalog.choices[$0]=[];},i);
+   EM_ASM({Module.surcoCatalog.groups.Body.push(String($0));Module.surcoCatalog.categories[$0]=(['Body','Construction']);Module.surcoCatalog.choices[$0]=([]);},i);
    for(int n=0;n<=int(specs[i].hi);n++)EM_ASM({Module.surcoCatalog.choices[$0].push(UTF8ToString($1));},i,option(i,n));
   }
   for(int i:order)EM_ASM({Module.surcoCatalog.profiles.push({id:$0,name:UTF8ToString($1)});},i,profiles[i].name);
   namespace fx=pm::dsp::studio;
-  for(int f=0;f<fx::localCount;f++)EM_ASM({Module.surcoCatalog.owners[$0]=({slot:0,mic:UTF8ToString($1)});Module.surcoCatalog.categories[$0]=['Microphones','Recording'];},p.local(mic,f),f<=fx::backA||f==fx::levelA||f==fx::muteA?"A":"B");
-  for(int f=0;f<fx::microphone;f++)EM_ASM({Module.surcoCatalog.categories[$0]=['FX','Strip','Recording'];},p.base+f);
-  for(int f=0;f<fx::globalCount;f++)EM_ASM({Module.surcoCatalog.categories[$0]=['Room','FX','Recording'];},p.global(f));
-  for(int f=0;f<pm::model::fields;f++)if(p.options.exposes(f))EM_ASM({Module.surcoCatalog.categories[$0]=['Model','Studio','Outputs'];},p.options.base+f);
+  for(int f=0;f<fx::localCount;f++)EM_ASM({Module.surcoCatalog.owners[$0]=({slot:0,mic:UTF8ToString($1)});Module.surcoCatalog.categories[$0]=(['Microphones','Recording']);},p.local(mic,f),f<=fx::backA||f==fx::levelA||f==fx::muteA?"A":"B");
+  for(int f=0;f<fx::microphone;f++)EM_ASM({Module.surcoCatalog.categories[$0]=(['FX','Strip','Recording']);},p.base+f);
+  for(int f=0;f<fx::globalCount;f++)EM_ASM({Module.surcoCatalog.categories[$0]=(['Room','FX','Recording']);},p.global(f));
+  for(int f=0;f<pm::model::fields;f++)if(p.options.exposes(f))EM_ASM({Module.surcoCatalog.categories[$0]=(['Model','Studio','Outputs']);},p.options.base+f);
  }
  EM_ASM({Module.surcoLayout=({slot:0,count:1,max:1,profile:$0,profileNote:$1,catalog:Module.surcoCatalog,studio:Module.pulsoStudio,recording:Module.pulsoRecording,key:Module.pulsoExecution,camera:{yaw:$2,pitch:$3,zoom:$4,x:$5,y:$6,focus:!!$7},work:{groove:$8,tempo:$9,grooves:[]}});},panel.values[Model],noteFor(std::min(panel.chosen,strokes-1)),panel.pose.yaw,panel.pose.pitch,panel.pose.zoom,panel.pose.pan.x,panel.pose.pan.y,browserFocus,browserGroove,Tempo);
  for(const char* name:grooves)EM_ASM({Module.surcoLayout.work.grooves.push(UTF8ToString($0));},name);

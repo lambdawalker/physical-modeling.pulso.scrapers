@@ -47,7 +47,8 @@ void transactions(){
  auto book=[&]{return ex::book(old.data(),data.data(),patch.data());};auto write=[&](int id,float v){if(id>=ex::first)data[id-ex::first]=v;else old[id]=v;};
  ex::Draft d;d.load(book(),36,0);auto before=data;d.edit(ex::Pressure,78);d.place(34,100);assert(data==before);
  Engine audio;audio.prepareProfiles();std::vector<float> state;for(int i=ex::first;i<ex::end;i++)state.push_back(audio.get(i));
- audio.drafts.push({d.recipe,108});float l[128]{},r[128]{},*out[]={l,r};audio.render<Event>(out,128,nullptr,0,48000);for(int i=ex::first;i<ex::end;i++)assert(state[i-ex::first]==audio.get(i));
+ float selectedKey=audio.get(Gesture);
+ audio.drafts.push({d.recipe,108});float l[128]{},r[128]{},*out[]={l,r};audio.render<Event>(out,128,nullptr,0,48000);assert(audio.get(Gesture)==selectedKey);for(int i=ex::first;i<ex::end;i++)assert(state[i-ex::first]==audio.get(i));
  d.load(book(),36,0);assert(d.recipe[ex::Pressure]!=78);
  old[Executions::first+pm::play::Book::keys+72]=2;assert(book().route(72).index==ex::importStart);
  d.edit(ex::Pressure,78);assert(d.save(book(),write));assert(book().recipe(0)[ex::Pressure]==78&&book().route(74).index==0);

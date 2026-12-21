@@ -29,6 +29,8 @@ struct Book:pm::play::Book {
  const char* partName(int)const{return "Scraper";}
  int profileCount()const{return profiles;}
  int layoutCount()const{return layouts;}
+ // The curved ridged strip is edited in its unwrapped along/across chart.
+ pm::execution::Surface surface(int,int)const{return {pm::execution::SurfaceShape::rectangle};}
  pm::execution::Schema schema(int=0)const{return {specs.data(),Fields,groups,int(std::size(groups)),{X,Y,XVar,YVar,Rotation,Shape,-1},-1,"Scraper placement, trajectory and load determine the sound."};}
  pm::execution::Preview preview(const Recipe& q)const{
   pm::execution::Preview p{"Scraper trajectory","ms","surface %",q[Duration]+q[Hold],100,{}};

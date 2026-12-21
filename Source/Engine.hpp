@@ -89,7 +89,7 @@ class Engine {
             q.set(execution::Pressure,q[execution::Pressure]+g.dy);
             offset[0].delta[Angle]+=g.tilt*32-30*voice.responseModel.soft;
         }
-        voice.start(q,v,seconds);report(pad<strokes?pad:Down,pad<pads?pad:Down);
+        voice.start(q,v,seconds);if(pad>=0)report(pad<strokes?pad:Down,pad<pads?pad:Down);
     }
     void excite(int n,int pad,double v,double seconds=4) {
         auto q=played.assigned()?repeatRecipe:book().recipe(n);
@@ -285,7 +285,7 @@ public:
         }
         if(key==manual&&trigger<0)offset[0].delta[Lateral]=uiLateral.load()-target[Lateral];
         studio.bpm=bpm;studio.prepareAll(rate);
-        if(frames)drafts.drain([&](const execution::Audition& draft){channel=-1;execute(draft.recipe,0,draft.velocity/127.);});
+        if(frames)drafts.drain([&](const execution::Audition& draft){channel=-1;execute(draft.recipe,-1,draft.velocity/127.);});
         unsigned e=0;
         for(unsigned i=0;i<frames;++i) {
             while(e<size && events[e].frame<=i) {

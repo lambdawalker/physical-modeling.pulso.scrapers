@@ -14,7 +14,7 @@ using Spec=pm::execution::Spec;
 inline constexpr Spec rawSpecs[]={
  {"Along ridges","",0,127,64,0},{"Across surface","",0,127,64,0},
  {"Along variation","%",0,100,0,0},{"Across variation","%",0,100,0,0},
- {"Area angle","deg",0,179,0,0},{"Area shape","",0,1,0,0},
+ {"Area angle","deg",0,179,0,0},{"Variation shape","",0,1,0,0},
  {"Velocity","",1,127,108,1},{"Velocity variation","%",0,100,0,1},{"Velocity source","",0,1,0,1},
  {"Signed travel","%",-100,100,88,2},{"Stroke duration","ms",9,2400,360,2},
  {"Duration variation","%",0,100,0,2},{"Passes","",1,8,1,2},{"Acceleration rounding","%",0,100,52,2},

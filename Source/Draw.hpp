@@ -258,11 +258,10 @@ class Draw {
             text(330,387,"Drag across the ridges to play",15,ink,1,true);
         }
         if(pose.threeD&&panel.keyEditor.open()){
-            if(pose.surface){
+            if(supportsSurface(int(panel.values[Model]))){
                 panel.keyEditor.legend(g,panel.book(),443);
-                g.text(32,477,"Drag on the ridges   /   MMB orbit   /   Shift + MMB pan   /   Wheel zoom",muted,pm::ui::regular);
-            }else g.center({28,422,604,64},supportsSurface(int(panel.values[Model]))?
-                "Enable Surface to place the scrape on the model.":"3D placement is available on gourd models.",muted);
+                g.text(32,477,"Click: audition   /   Drag: placement   /   MMB: orbit   /   Shift + MMB: pan",muted,pm::ui::regular);
+            }else g.center({28,422,604,64},"Click to audition the draft. Drag along the ridges to place it.",muted);
             return;
         }
         if(pose.surface) {g.text(44,477,"Ctrl-click a key to edit placement, trajectory and pressure",mint,pm::ui::regular);return;}
@@ -282,9 +281,17 @@ class Draw {
     void controls(){
         g.frame({660,74,444,436},theme::surface,11);
         box({672,182,420,1},edge);
-        g.button({680,330,400,38},"Edit selected key execution");
-        g.text(680,398,"Scraper motion and contact belong to each key.",ink,pm::ui::regular);
-        g.text(680,428,"Ctrl-click or hold a key to edit its profile.",muted,pm::ui::regular);
+        panel.ensurePreview();
+        g.text(680,304,"Audition preview",ink,pm::ui::smallBold);
+        panel.previewPad.paint(g,panel.previewState());
+        g.button(previewEditBox,"Edit key profile");
+        g.text(944,354,"Velocity",muted,pm::ui::smallBold);
+        char value[16];std::snprintf(value,sizeof value,"%d",panel.previewVelocity);
+        if(panel.input.editing(previewTag+execution::Velocity,pm::ui::Entry::Value))panel.input.field(g,previewVelocityBox,value,amber);
+        else {g.frame(previewVelocityBox,well,4);g.center(previewVelocityBox,value,amber,pm::ui::mono);}
+        g.text(944,420,"Drag: position",muted,pm::ui::tiny);
+        g.text(944,444,"Shift: variation",muted,pm::ui::tiny);
+        g.text(944,468,"Right: audition",muted,pm::ui::tiny);
         for(int i:assignable) {
 
             int var=depthId(i);
@@ -363,7 +370,7 @@ public:
             stage();
             if(panel.keyEditor.open()){
                 auto& editor=panel.keyEditor;
-                if(panel.pose.threeD&&panel.pose.surface){
+                if(panel.pose.threeD&&supportsSurface(int(panel.values[Model]))){
                     editor.project(g,viewport,panel.book(),[&](auto& guide,pm::play::Kind){
                         const auto& mesh=panel.scene.body();
                         guide.raster(mesh.triangles,mesh.bodyEnd,[&](pm::ui::Hit h)->pm::ui::ExecutionSurface::Point{

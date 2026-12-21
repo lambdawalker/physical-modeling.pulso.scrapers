@@ -36,14 +36,35 @@ save plan, field descriptors and sampled trajectory/pressure graphs. Audition
 sends a snapshot through a bounded audio queue and changes no parameters or
 assignments. Cancel discards the draft. Names/capacity are validated before a
 single host write occurs. Right-click the instrument auditions a local copy at
-that position; 3D draft placement never changes the saved key until Save.
+that position. In the 3D profile editor, a click places and auditions the current
+draft, a drag adjusts its placement, and a right-click auditions the unchanged
+draft. Middle-drag orbit, pan and zoom remain available. The saved key changes
+only on Save.
+
+The hitting surface is S1, the ridged strip. Its along/across chart is a rectangle,
+including curved gourd and cylinder constructions whose playable strip is shown
+unwrapped. The physical-surface outline toggle changes only the map display;
+it is separate from the ellipse/rectangle variation distribution.
+
+The main view has a temporary audition preview initialized from the selected
+key. Place the point, Shift-drag its variation, or enter variation, rotation and
+velocity values. The preview button and right-click map audition that local
+snapshot. These controls never write saved profiles, assignments or retired
+global parameters. Selecting another key or updating its saved profile reloads
+the preview. Native and HTML share this local state and the same surface chart.
+Dragging the main 3D body continues to play the physical scraper directly.
 
 The HTML view uses Common's responsive instrument shell, profile editor, Studio,
 microphone/FX panels, Library and MIDI tools. Surco's small groove adapter exposes
 the same five native phrase keys. Library offers the six native construction
 presets; recording A/B, save/recall, microphone placement and graphs remain in
 the shared recording panels. Camera position and stage folding persist in the
-browser. Keyboard performance remains available in both renderers.
+browser. Keyboard performance remains available in both renderers. Native
+microphone-pattern overlays use premultiplied alpha through antialiasing, keeping
+the polar lobe translucent on the scene background and over the instrument.
+Rendered capsules use the DSP's body envelope and centimeter distance, including
+azimuth/elevation and activation; this visual correction does not alter the
+microphone sound or defaults.
 
 ## Compatibility and sound recall
 

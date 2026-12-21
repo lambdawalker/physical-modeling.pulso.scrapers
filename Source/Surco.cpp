@@ -2,6 +2,7 @@
 #include "DistrhoPlugin.hpp"
 #include "Engine.hpp"
 #include <cstring>
+#include <sstream>
 
 START_NAMESPACE_DISTRHO
 using namespace surco;
@@ -13,16 +14,24 @@ class Surco final : public Plugin {
     bool running=false;
     pm::midi::EventOrder<MidiEvent> midi;
 public:
-    Surco(): Plugin(modelStart+pm::model::count,0,1) {
+    Surco(): Plugin(execution::end,0,1) {
         engine.studio.options.setup(pm::model::ridge,modelStart,DISTRHO_PLUGIN_NUM_OUTPUTS>2);
     }
     void initState(uint32_t,State& state) override{
         state.key="pulsoIR";state.label="Room impulse WAV";state.hints=kStateIsFilenamePath;
     }
     void setState(const char* key,const char* value) override {
+        if(!std::strcmp(key,"executionPreview")){
+            execution::Audition draft;std::istringstream in(value);if(!(in>>draft.velocity)||draft.velocity<1||draft.velocity>127)return;
+            for(int f=0;f<execution::Fields;f++){double x;if(!(in>>x)||!std::isfinite(x)||x<execution::specs[f].lo||x>execution::specs[f].hi)return;draft.recipe.set(f,x);}
+            engine.drafts.push(draft);return;
+        }
         if(!std::strcmp(key,"pulsoIR")){engine.studio.measured.load(value,getSampleRate());return;}
         if(std::strcmp(key,"stopPlayback")==0){engine.uiCommand.store(uiStop);return;}
-        if(std::strcmp(key,"touchSurface")==0)engine.uiCommand.store(value[0]=='1'?uiTouch:uiLift);
+        if(std::strcmp(key,"touchSurface")==0){
+            if(value[0]=='2'){std::istringstream in(value+1);float side;if(in>>side&&std::isfinite(side))engine.uiLateral.store(std::clamp(side,-100.f,100.f));}
+            else engine.uiCommand.store(value[0]=='1'?uiTouch:uiLift);
+        }
     }
     const char* getLabel() const override { return DISTRHO_PLUGIN_NAME; }
     const char* getMaker() const override { return "Pulso"; }
@@ -41,6 +50,10 @@ public:
     }
 #endif
     void initParameter(uint32_t i, Parameter& p) override {
+        if(i>=execution::first){
+            char name[80],symbol[80];std::snprintf(name,sizeof name,"Execution storage %u",i-execution::first);std::snprintf(symbol,sizeof symbol,"physical_execution_%u",i-execution::first);
+            p.name=name;p.symbol=symbol;p.hints=kParameterIsHidden|kParameterIsInteger;p.ranges.min=p.ranges.def=0;p.ranges.max=execution::clean(i,16777215);return;
+        }
         if(i>=modelStart){
             auto& control=p;
 #include "vendor/pulso/common/include/pm/dsp/model_parameter.inc"
@@ -55,7 +68,7 @@ public:
 #include <pm/play/parameter.inc>
         if(i==pointShape){
             p.name="Point shape";p.symbol="point_shape";
-            p.hints=kParameterIsAutomatable|kParameterIsInteger;
+            p.hints=kParameterIsHidden|kParameterIsInteger;
             p.ranges.min=p.ranges.def=0;p.ranges.max=1;
             return;
         }
@@ -69,6 +82,7 @@ public:
             p.name=name;p.symbol=symbol;p.unit=map?"":"%";
             p.hints=kParameterIsAutomatable;
             if(map)p.hints|=kParameterIsHidden|kParameterIsInteger;
+            if(retired(i)||i==Position)p.hints=kParameterIsHidden;
             p.ranges.min=p.ranges.def=0;p.ranges.max=map?120:100;
             return;
         }
@@ -85,6 +99,7 @@ public:
         const auto& s=specs[i];
         p.name=s.name; p.symbol=s.symbol; p.unit=s.unit;
         p.hints=!isInput(i) ? kParameterIsOutput|kParameterIsHidden : kParameterIsAutomatable;
+        if(retired(i)||i==Position)p.hints=kParameterIsHidden;
         if (discrete(i)) {
             const unsigned choices=unsigned(s.hi)+1;
             p.hints|=kParameterIsInteger;
@@ -99,10 +114,12 @@ public:
         p.ranges.min=s.lo; p.ranges.max=s.hi; p.ranges.def=s.initial;
     }
     float getParameterValue(uint32_t i) const override {
+        if(i>=execution::first)return engine.get(i);
         if(i>=modelStart)return engine.studio.options.v[i-modelStart];
         if(i>=fxStart)return engine.studio.get(i-fxStart,fxCount);
         return engine.get(i); }
     void setParameterValue(uint32_t i, float v) override {
+        if(i>=execution::first){engine.set(i,v);return;}
         if(i>=modelStart){if(i<modelStart+pm::model::fields)engine.studio.options.set(i-modelStart,v);return;}
         if(i>=fxStart){engine.studio.set(i-fxStart,v,fxCount);return;}
         engine.set(i,v); }
@@ -120,3 +137,4 @@ public:
 };
 Plugin* createPlugin() { return new Surco; }
 END_NAMESPACE_DISTRHO
+

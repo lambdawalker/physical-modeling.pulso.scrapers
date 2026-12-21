@@ -3,8 +3,24 @@
 #include "Draw.hpp"
 #include <cassert>
 #include <cstdio>
+#include <pm/dsp/radiation.hpp>
 using namespace surco;
+void microphoneGeometry(){
+ namespace fx=pm::dsp::studio;
+ Panel panel;auto& studio=panel.studioPanel;auto half=pm::acoustic::scraper(.5,0,true).half;
+ auto check=[&](int j,double distance){
+  auto placement=studio.values.place(0,j!=0);auto mic=studio.pair();pm::acoustic::Capsule capsule(placement,j?studio.values.slot[0][fx::angleB]:mic.angle);
+  auto expected=capsule.radial*((capsule.surface(half)+distance)*10);auto actual=panel.pose.pickup[j].position;
+  assert(panel.pose.pickup[j].active);assert(std::abs(actual.x-expected.x)<.001&&std::abs(actual.y-expected.y)<.001&&std::abs(actual.z-expected.z)<.001);
+ };
+ for(float distance:{4.f,24.f,120.f})for(auto direction:{std::pair{0.f,0.f},std::pair{37.f,28.f},std::pair{-70.f,-35.f}}){
+  studio.values.set(fx::distance,distance);studio.values.slot[0][fx::azA]=direction.first;studio.values.slot[0][fx::elA]=direction.second;panel.cameraChanged();check(0,distance);
+ }
+ studio.options.set(pm::model::sources,0);panel.cameraChanged();assert(!panel.pose.pickup[0].active&&!panel.pose.pickup[1].active);
+ studio.values.slot[0][fx::polarA]=2;studio.values.slot[0][fx::polarB]=3;panel.cameraChanged();check(0,120);check(1,studio.values.slot[0][fx::cmB]);
+}
 int main(){
+ microphoneGeometry();
  for(unsigned background:{0x000000u,0xffffffu,0x111619u,0x56dfc4u}){
   assert(pm::ui::compositeRGB(0,background)==background);assert(pm::ui::compositeRGB(0xff123456,background)==0x123456);
   unsigned layer=pm::ui::blendPattern(0,0xffff0000),overlap=pm::ui::blendPattern(layer,0xff00ff00);

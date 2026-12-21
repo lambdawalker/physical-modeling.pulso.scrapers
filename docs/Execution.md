@@ -62,6 +62,9 @@ the shared recording panels. Camera position and stage folding persist in the
 browser. Keyboard performance remains available in both renderers. Native
 microphone-pattern overlays use premultiplied alpha through antialiasing, keeping
 the polar lobe translucent on the scene background and over the instrument.
+Rendered capsules use the DSP's body envelope and centimeter distance, including
+azimuth/elevation and activation; this visual correction does not alter the
+microphone sound or defaults.
 
 ## Compatibility and sound recall
 

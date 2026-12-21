@@ -63,7 +63,7 @@ class Panel: public pm::ui::PairPiano {
     float startYaw=0,startPitch=0;
     bool rotating=false;
     void rebuild() { auto m=studioPanel.pair();
-        studioPanel.place(pose,0,m.angle,m.distance,int(m.type),{18,6,6},10,60);
+        studioPanel.placePhysical(pose,0,m.angle,m.distance,int(m.type),{18,6,6},10);
         scene.update(pose);dirty=true; }
 public:
     pm::ui::StudioPanel studioPanel{total,viewport,true,.6f,1.8f,pm::model::ridge,total+int(pm::dsp::studio::count)+int(pm::dsp::studio::extension(1))};

@@ -75,7 +75,7 @@ class Editor final : public UI {
         if(i>=execution::first){panel.feedback(i,v);repaint();return;}
         auto& model=panel.studioPanel;
         if(model.modelChange(i,v)){
-            if(i==unsigned(model.options.base+pm::model::polar))panel.cameraChanged();
+            if(i==unsigned(model.options.base+pm::model::polar)||i==unsigned(model.options.base+pm::model::sources))panel.cameraChanged();
             if(i<unsigned(model.options.base+pm::model::fields)||model.open){panel.dirty=true;repaint();}
             return;
         }

@@ -69,7 +69,7 @@ for sr in (44100,48000,96000):
     print('Onset and 113/1024 frames matched at',sr)
 a=render([play(36)])
 b=render([play(36),cc(22,127,.035)])
-assert energy(b[:,3200:])<energy(a[:,3200:])*.78
+assert np.array_equal(a,b), "Retired global damping CC must be inert"
 one_shot=render([play(36),play(36,.09,0)])
 gated=render([cc(24,127,0),play(36),play(36,.09,0)])
 assert energy(one_shot[:,8000:])>4*energy(gated[:,8000:])
@@ -90,4 +90,5 @@ p.raw_value=0
 render([play(36)],reset=False)
 vst.raw_state=saved
 assert abs(p.raw_value-7/11)<1.e-4
-print('Free scrape, damping, panic, roll and groove release, profile recall passed')
+print('Free scrape, retired CC, panic, roll and groove release, profile recall passed')
+

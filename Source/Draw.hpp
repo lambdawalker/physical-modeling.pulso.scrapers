@@ -265,7 +265,7 @@ class Draw {
                 "Enable Surface to place the scrape on the model.":"3D placement is available on gourd models.",muted);
             return;
         }
-        if(pose.surface) {surfaceControls();return;}
+        if(pose.surface) {g.text(44,477,"Ctrl-click a key to edit placement, trajectory and pressure",mint,pm::ui::regular);return;}
         auto f=panel.flash;
         double a=f.intensity(now,.82);
         int n=a>0 ? f.key() : panel.hover;
@@ -281,8 +281,11 @@ class Draw {
     }
     void controls(){
         g.frame({660,74,444,436},theme::surface,11);
-        for(int j=1;j<4;++j)box({672,74+j*108,420,1},edge);
-        for(int i=0;i<Model;++i) {
+        box({672,182,420,1},edge);
+        g.button({680,330,400,38},"Edit selected key execution");
+        g.text(680,398,"Scraper motion and contact belong to each key.",ink,pm::ui::regular);
+        g.text(680,428,"Ctrl-click or hold a key to edit its profile.",muted,pm::ui::regular);
+        for(int i:assignable) {
 
             int var=depthId(i);
             if(var>=0)control(i,true).paint(g,panel.input,var,panel.get(var),0,100,{"%"},panel.depthCC(var));
@@ -318,9 +321,9 @@ class Draw {
         }
         int current=panel.chosen;
         panel.heading(g,current>=strokes?"Loop":"Stroke",padName(current),noteFor(current),char(std::toupper(keys[current])),current,pads);
-        if(panel.pose.surface)panel.pointPad.paint(g,panel.input,panel.pointData());
-        const char* labels[]={"X","Speed","Pressure"};
-        for(int j=panel.pose.surface?3:1;j<4;++j){
+
+        const char* labels[]={"Pitch","Pan","Output"};
+        for(int j=1;j<4;++j){
             int i=panel.quick(j),var=depthId(i);
             if(var<0)continue;
             panel.playControl(g,panel.input,j,labels[j-1],i,panel.get(i),specs[i].lo,specs[i].hi,
@@ -379,3 +382,4 @@ public:
     }
 };
 } // namespace surco
+

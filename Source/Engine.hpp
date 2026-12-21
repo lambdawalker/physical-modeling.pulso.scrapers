@@ -4,8 +4,9 @@
 #include "vendor/pulso/common/include/pm/dsp/radiation.hpp"
 #include <atomic>
 #include "Scrape.hpp"
+#include "Execution.hpp"
+#include <pm/audio/event_queue.hpp>
 #include <pm/audio/outputs.hpp>
-#include <pm/dsp/room.hpp>
 #include <pm/midi/order.hpp>
 
 namespace surco {
@@ -14,13 +15,21 @@ class Engine {
     int shape=0;
     std::array<float,total> executionData{};
     pm::play::Controls displacement;
-    pm::play::Book book()const{return Executions::book(executionData.data(),1);}
+    execution::Book book()const{return execution::book(executionData.data(),canonical.data(),patch.data());}
+    std::array<float,execution::size> canonical{};
+    execution::Recipe liveRecipe,repeatRecipe;
+    void migrate(){
+        if(canonical[execution::initialized])return;
+        for(int i=depthStart;i<Depths::end;i++)executionData[i]=depths.patch[i];
+        auto b=book();
+        for(int p=0;p<execution::profiles;p++){auto q=b.recipe(p);for(int f=0;f<execution::Fields;f++)canonical[execution::id(p,f)-execution::first]=float(q[f]-execution::specs[f].lo+1);}
+        canonical[execution::initialized]=1;
+    }
     pm::dsp::LiveDepths<Depths> depths;
     pm::dsp::Offsets<Depths,Lean+1> offset[1];
     double live(int d,int field)const{return offset[d].read(field,current[field],specs);}
 
     Scrape voice;
-    pm::dsp::Room room;
     std::array<double,Lean+1> current{};
     Patch target{};
     double rate=0, smooth=0, interval=0, beat=0, next=0, velocity=0;
@@ -44,51 +53,51 @@ class Engine {
         key=heldStroke=-1;
         voice.reset(rate);
         gesture=movement=contactInfo=0;
-        room={}; room.setup(rate,1);
         clock=0;
         updateContact();
     }
     void report(int n,int src) {
         gesture=float(((++serial&255)<<10)|(src<<5)|n);
     }
-    void beginMotion(){
+    void beginMotion(execution::Recipe q) {
         auto& variation=offset[0];
-        variation.begin(target,specs,depths.active);
-        if(played.assigned()){
-            auto p=displacement.strike(book(),played,channel,variation.rng);
-            variation.delta[Center]=100.*p[pm::play::X]/127.-target[Center];
-            int y=p[pm::play::Y];
-            variation.delta[Lateral]=100.*(y-64)/(y<64?64.:63.)-target[Lateral];
-            variation.delta[Speed]=25.+2.25*p[pm::play::Release]-target[Speed];
-            variation.delta[Pressure]=p[pm::play::Pressure]-target[Pressure];
-        }else if(surfaceEnabled(target)){
-            double x=target[Center],y=target[Lateral];
-            variation.rng.point(x,y,depths.active[depthId(Center)],depths.active[depthId(Lateral)],
-                                shape,0,100,-100,100);
-            variation.delta[Center]=x-target[Center];
-            variation.delta[Lateral]=y-target[Lateral];
-        }
+        for(int i:{Pitch,Body,Rasp,Pan}){auto s=specs[i];variation.delta[i]=variation.rng.apply(target[i],s.lo,s.hi,depths.active[depthId(i)])-target[i];}
+        displacement.select(book().mode());
+        if(channel>=0){q.set(execution::X,q[execution::X]+displacement.delta(channel,0));q.set(execution::Y,q[execution::Y]+displacement.delta(channel,1));}
+        q.samplePosition(variation.rng);
+        for(auto pair:{std::pair{execution::Duration,execution::DurationVar},std::pair{execution::Pressure,execution::PressureVar},std::pair{execution::Damp,execution::DampVar}}){auto spec=execution::specs[pair.first];q.set(pair.first,variation.rng.apply(q[pair.first],spec.lo,spec.hi,q[pair.second]));}
+        liveRecipe=q;
+        variation.delta[Center]=q[execution::X]/1.27-target[Center];
+        variation.delta[Lateral]=(q[execution::Y]-64)*100/63.-target[Lateral];
+        variation.delta[Pressure]=q[execution::Pressure]-target[Pressure];
+        variation.delta[Angle]=q[execution::Angle]-target[Angle];
+        variation.delta[Lean]=q[execution::Lean]-target[Lean];
+        variation.delta[Grip]=q[execution::Damp]-target[Grip];
+        variation.delta[Speed]=variation.delta[Travel]=0;
     }
-    void excite(int n,int pad,double v,double seconds=4) {
-        beginMotion();
-        auto hit=target;
-        for(int i:{Center,Speed,Travel})hit[i]=float(offset[0].read(i,target[i],specs));
+    void execute(execution::Recipe q,int pad,double v,double seconds=4) {
+        beginMotion(q);q=liveRecipe;
+        v=q.auditionVelocity(int(std::lround(v*127)),offset[0].rng);
         if(studio.options.kind!=pm::model::legacy){
-            auto g=studio.perform(0);
+            auto g=studio.perform(0,true);
             voice.responseModel=studio.emitters[0].response;
             studio.emitters[1].response=voice.responseModel;
             studio.emitters[1].timing=studio.emitters[0].timing;
             v=std::clamp(v*g.power*voice.responseModel.drive,.001,1.);
-            hit[Center]=float(std::clamp(hit[Center]+g.dx,0.,100.));
-            offset[0].delta[Pressure]+=g.dy;
+            q.set(execution::X,q[execution::X]+g.dx*1.27);
+            q.set(execution::Pressure,q[execution::Pressure]+g.dy);
             offset[0].delta[Angle]+=g.tilt*32-30*voice.responseModel.soft;
         }
-        voice.start(n,v,hit,seconds);
-        report(n,pad);
+        voice.start(q,v,seconds);report(pad<strokes?pad:Down,pad<pads?pad:Down);
+    }
+    void excite(int n,int pad,double v,double seconds=4) {
+        auto q=played.assigned()?repeatRecipe:book().recipe(n);
+        if(played.assigned()&&q[execution::Repeat]&&cursor)q.set(execution::Travel,-q[execution::Travel]);
+        execute(q,pad,v,seconds);
     }
     void pattern() {
         if(key==first+Roll) {
-            excite(cursor?ShortU:ShortD,Roll,velocity*(cursor?.83:1),interval*.94/rate);
+            excite(cursor?ShortU:ShortD,Roll,velocity,interval*.94/rate);
             cursor^=1;
         } else {
             // One bar on a sixteenth grid. Rests leave room for the scrape to travel.
@@ -112,13 +121,12 @@ class Engine {
         next+=interval;
     }
     void updateOverrides() {
-        for(int i:assignable) {
-            target[i]=overrides[i]?clean(i,ccValue(i,overrides[i]-1)):patch[i];
-        }
+        for(int i:assignable)target[i]=overrides[i]?clean(i,ccValue(i,overrides[i]-1)):patch[i];
+        for(int i:{Grip,Center,Pressure,Speed,Travel,Angle,Variation,Division,Lateral,Lean})target[i]=defaults[i];
         target[Master]=float(std::pow(10.,target[Master]*.05));
         beat=rate*60/(target[Tempo]>=40?target[Tempo]:hostBpm);
         if(key>=0 && key!=manual) {
-            double step=beat/(key==first+Roll?stepsPerBeat[int(target[Division])]:4);
+            double step=key==first+Roll?repeatRecipe[execution::Period]*.001*rate:beat/4;
             if(step!=interval) {next*=step/interval;interval=step;}
         }
     }
@@ -127,7 +135,8 @@ class Engine {
         if(k>127 || value>127) return;
         if(status==0xb0) {
             displacement.receive(book().mode(),ch,k,value);
-            if(depths.control(k,value))return;
+            int depth=Depths::find(depths.active,k);
+            if((depth<0||!retired(depth))&&depths.control(k,value))return;
             if(k==120 || k==123) {resetSound();return;}
             if(k==121) {
                 overrides.fill(0);gatedChannels=0;
@@ -149,7 +158,7 @@ class Engine {
             if(k==1) {
                 double pos=value/127.;
                 if(key!=-2 || ch!=channel) {
-                    played={};trigger=-1;heldStroke=-1; key=-2; channel=ch; beginMotion();voice.touch(pos,.85); report(Down,manualPad);
+                    played={};trigger=-1;heldStroke=-1; key=-2; channel=ch; beginMotion(book().recipe(0));voice.touch(pos,.85); report(Down,manualPad);
                 } else voice.slide(pos);
             }
             if(k==121) {updateOverrides();configure();}
@@ -163,19 +172,20 @@ class Engine {
         auto route=book().route(k);
         if(route.silent())return;
         if(k==stop&&!route.assigned()){resetSound();return;}
-        int n=route.assigned()?book().read(route)[pm::play::Gesture]:action(k);
+        int n=route.assigned()?route.index:action(k);
         if(n<0 && k!=manual)return;
         played=route;trigger=k;
+        if(route.assigned())repeatRecipe=book().recipe(route.index);
         velocity=value/127.;
         channel=ch;
         key=heldStroke=-1;
         if(!route.assigned()&&k==manual) {
-            beginMotion();voice.touch(patch[Position]*.01,velocity);key=k;report(Down,manualPad);
-        } else if(route.assigned()?n==Roll:isRoll(k)) {
-            key=route.assigned()?first+Roll:k;cursor=0;next=0;
-            interval=beat/(n==Roll?stepsPerBeat[int(target[Division])]:4);
+            beginMotion(book().recipe(0));voice.touch(patch[Position]*.01,velocity);key=k;report(Down,manualPad);
+        } else if(route.assigned()?repeatRecipe[execution::Repeat]!=0:isRoll(k)) {
+            key=route.assigned()?first+Roll:k;cursor=0;next=0;heldStroke=k;
+            interval=key==first+Roll?repeatRecipe[execution::Period]*.001*rate:beat/4;
         } else {
-            if(gatedChannels&(1u<<ch)) heldStroke=k;
+            if((gatedChannels&(1u<<ch))||(route.assigned()&&repeatRecipe[execution::Gate]))heldStroke=k;
             excite(n,n,velocity);
         }
     }
@@ -184,9 +194,13 @@ class Engine {
         return float(a<=.75?x:std::copysign(1-.25/(1+4*(a-.75)),x));
     }
 public:
+    void prepareProfiles(){migrate();}
+    pm::audio::EventQueue<execution::Audition,16> drafts;
     pm::dsp::studio::Rack<2> studio{.79,.59,1.83};
+    Engine(){studio.options.setup(pm::model::ridge,execution::modelStart);studio.options.instrumentOwned=true;}
     Patch patch=defaults;
     float get(unsigned i) const {
+        if(i>=execution::first)return i<execution::end?canonical[i-execution::first]:0;
         if(i>=Executions::first)return i<total?executionData[i]:0;
         if(i==pointShape)return float(shape);
         if(i>=depthStart)return i<Depths::end?depths.patch[i]:0;
@@ -196,6 +210,7 @@ public:
         return isInput(i)?patch[i]:i==Gesture?gesture:movement;
     }
     void set(unsigned i,float value) {
+        if(i>=execution::first){if(i<execution::end)canonical[i-execution::first]=execution::clean(i,value);return;}
         if(i>=Executions::first){if(i<total)executionData[i]=Executions::clean(i,value);return;}
         if(i==pointShape){shape=int(clean(i,value));return;}
         if(i>=depthStart){depths.set(i,value);return;}
@@ -230,6 +245,7 @@ public:
         }
     }
     std::atomic<unsigned> uiCommand{0};
+    std::atomic<float> uiLateral{0};
     void activate() {displacement.reset();depths.reset();rate=0;}
     void endRolls() {
         if(heldStroke>=0) voice.releaseTool();
@@ -242,7 +258,7 @@ public:
         Buses::Block buses{{outputs,multi?Buses::channels:2}};
         if(!outputs || !outputs[0] || !outputs[1] || (multi && !buses.valid())) return;
         if(!std::isfinite(sr)||sr<8000||sr>768000) {for(auto* p:buses.buffers) std::fill_n(p,frames,0.f);return;}
-        target=patch;
+        migrate();target=patch;
         hostBpm=std::isfinite(bpm)&&bpm>0?std::clamp(bpm,25.,320.):120;
         if(rate!=sr) {
             rate=sr; smooth=1-std::exp(-250/rate);
@@ -262,11 +278,13 @@ public:
         case uiStop:resetSound();break;
         case uiTouch:
             played={};trigger=-1;heldStroke=-1;key=manual;channel=0;velocity=108./127.;
-            beginMotion();voice.touch(patch[Position]*.01,velocity);report(Down,manualPad);
+            beginMotion(book().recipe(0));voice.touch(patch[Position]*.01,velocity);report(Down,manualPad);
             break;
         case uiLift:if(key==manual&&trigger<0)endRolls();break;
         }
+        if(key==manual&&trigger<0)offset[0].delta[Lateral]=uiLateral.load()-target[Lateral];
         studio.bpm=bpm;studio.prepareAll(rate);
+        if(frames)drafts.drain([&](const execution::Audition& draft){channel=-1;execute(draft.recipe,0,draft.velocity/127.);});
         unsigned e=0;
         for(unsigned i=0;i<frames;++i) {
             while(e<size && events[e].frame<=i) {
@@ -281,7 +299,7 @@ public:
                 double delta=target[j]-current[j];
                 current[j]=std::abs(delta)<.0001?target[j]:current[j]+smooth*delta;
             }
-            if(surfaceEnabled(target)) {
+            {
                 for(int j:{Lateral,Lean}) {
                     double delta=target[j]-current[j];
                     current[j]=std::abs(delta)<.0001?target[j]:current[j]+smooth*delta;
@@ -313,8 +331,7 @@ public:
                     pair.left[i]=limit(a); pair.right[i]=limit(b);
                 } else {l+=a;r+=b;}
             }
-            double wl,wr;
-            room.tick(float(send*current[Room]*.006),wl,wr,rate);
+            double wl=0,wr=0;
             studio.returns(send,wl,wr);
             studio.monitor((send+.5*(wl+wr))*current[Master]);
             auto pair=multi?buses.wet():buses.voice(0);
@@ -327,3 +344,4 @@ public:
     }
 };
 } // namespace surco
+

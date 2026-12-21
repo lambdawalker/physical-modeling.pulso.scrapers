@@ -3,6 +3,8 @@
 #include "vendor/pulso/common/include/pm/ui/studio.hpp"
 #include "Scene.hpp"
 #include "Contact.hpp"
+#include "Execution.hpp"
+#include <pm/ui/execution_editor.hpp>
 #include <chrono>
 #include <cctype>
 #include <string_view>
@@ -23,7 +25,8 @@ constexpr Rect pad(int n) {
 }
 constexpr Rect surfaceCell(int i) {return {30+(i==Lean?304:0),437,294,61};}
 constexpr Dial control(int i,bool depth=false){
-    int cell=i;
+    int cell=0;
+    for(int id:assignable){if(id==i)break;++cell;}
     if(i==Lateral||i==Lean){
         auto r=surfaceCell(i);
         return {{r.x+128,r.cy()-23,46,46},{r.x+174+(depth?60:0),r.y+30,59,24},
@@ -53,7 +56,7 @@ class Panel: public pm::ui::PairPiano {
     bool held[128]{},releaseKey[128]{};
     int initialY=0, initialX=0;
     pm::ui::Turn turn;
-    int padRoll=-1;
+    int padRoll=-1,editHold=-1;
     Clock::time_point pianoStart{};
     float startYaw=0,startPitch=0;
     bool rotating=false;
@@ -80,7 +83,7 @@ public:
         return {0,pointShape,int(get(pointShape)),axis(Center),axis(Lateral)};
     }
     int quick(int j) const{
-        const int controls[]={Center,visible(Lateral)?Lateral:Speed,Pressure};
+        const int controls[]={Pitch,Pan,Master};
         return controls[j-1];
     }
     pm::ui::PianoLabel pianoLabel(int n)const{
@@ -92,16 +95,17 @@ public:
         char shortcut=n==noteFor(k)?char(std::toupper(keys[k])):0;
         return {n,shortcut,k>=strokes?"P":marks[k],k>=strokes,false,flash.intensity(now,.26)>0&&flash.key()==k,k==chosen,0};
     }
-    pm::ui::KeyEditor keyEditor;
-    pm::play::Book book()const{return Executions::book(depths,1);}
+    pm::ui::ExecutionEditor<execution::Book,execution::Draft> keyEditor;
+    float executionData[execution::size]{};
+    execution::Book book()const{return execution::book(depths,executionData,values.data());}
     float depths[total]{};
     int depthCC(int id)const{
         return Depths::depth(id)?int(depths[Depths::map(id)])-1:controller(routes,id);
     }
     Routes routes{};
     pm::ui::Entry input;
-    float get(int i)const{return i>=depthStart?depths[i]:isMap(i)?float(routes[mappedControl(i)]):values[i];}
-    bool visible(int i) const {return i<=lastAssignable(values);}
+    float get(int i)const{return i>=execution::first?(i<execution::end?executionData[i-execution::first]:0):i>=depthStart?depths[i]:isMap(i)?float(routes[mappedControl(i)]):values[i];}
+    bool visible(int i) const {return !retired(i)&&i<=lastAssignable(values);}
     template<class Write>void type(unsigned key,Write write){
         if(keyEditor.type(key,input,book(),write)){dirty=true;return;}
         dirty=true;
@@ -131,6 +135,7 @@ public:
             write(Depths::depth(i)?Depths::map(i):mapId(i),cc+1);
         });
     }
+    bool surfaceAudition=false;execution::Recipe surfaceRecipe;
     int chosen=Down;
     int menuId(int i) const {return menu==0?order[i]:i;}
     art::Pose pose;
@@ -155,7 +160,7 @@ public:
         pose.pathSize=0;
         rebuild();
     }
-    Panel() { updatePose(); }
+    Panel() { studioPanel.options.instrumentOwned=true;updatePose(); }
     void animate() {
         if(!pose.motion) return;
         // At rest on the first ridge, the packed movement is exactly zero.
@@ -193,6 +198,7 @@ public:
         return true;
     }
     void feedback(unsigned i,float v) {
+        if(i>=execution::first){if(i<execution::end)executionData[i-execution::first]=execution::clean(i,v);dirty=true;return;}
         if (i>=total) return;
         v=clean(i,v);
         if(i>=depthStart){depths[i]=v;dirty=true;return;}
@@ -228,7 +234,7 @@ public:
     }
     bool sustained(int note)const{
         auto r=book().route(note);
-        return r.assigned()?book().read(r)[pm::play::Gesture]==Roll:!r.silent()&&isRoll(note);
+        return r.assigned()?book().recipe(r.index)[execution::Repeat]!=0:!r.silent()&&isRoll(note);
     }
     int letter(unsigned key,bool press) {
         if (key>=128) return -1;
@@ -250,7 +256,7 @@ public:
         for(int i=0;i<pads;++i) if(releaseKey[int(keys[i])] && held[int(keys[i])]) send(keyOff+noteFor(i));
         if(padRoll>=0) send(keyOff+padRoll);
         for(bool& k:held) k=false;
-        drag=padRoll=menu=hover=-1;
+        drag=padRoll=menu=hover=editHold=-1;
         input.cancel();keyEditor.drag=-1;cancelPiano();
         rotating=scrolling=false;dirty=true;
     }
@@ -260,6 +266,11 @@ public:
     }
     template<class Write>
     void move(int x,int y, Write write) {
+        if(drag==-4&&keyEditor.open()&&keyEditor.sceneEdit){
+            art::Point pt;float along=position(x)*.01f,side=0;
+            if(scene.locate(x,y,pose.threeD,pt,true)==0){along=pt.along;side=pt.side;}
+            keyEditor.draft.place(127*along,64+63*side);dirty=true;return;
+        }
         if(keyEditor.move(x,y,book(),write)){dirty=true;return;}
         if(drag==-3){
             pointPad.move(x,y,pointData(),write);
@@ -305,13 +316,19 @@ public:
     int down(int x,int y,bool right, Write write) {
         dirty=true;
         input.cancel();
+        if(keyEditor.open()&&keyEditor.sceneEdit&&viewport.contains(x,y)){
+            if(right)keyEditor.audition=true;
+            else{drag=-4;move(x,y,write);}return -1;
+        }
+        if(!keyEditor.open()&&Rect{680,330,400,38}.contains(x,y)){keyEditor.choose(noteFor(std::min(chosen,strokes-1)),0);return -1;}
+        if(keyEditor.open()&&keyEditor.down(x,y,right,input,book(),write))return -1;
         if(menu<0){
             if(int midi=keyboard().configAt(x,y);midi>=0){
                 keyEditor.choose(midi,0);
                 pointPad.open=false;
                 return -1;
             }
-            if(keyEditor.open()&&pose.threeD&&!pose.surface&&viewport.contains(x,y))return -1;
+
             bool viewControl=std::any_of(std::begin(views),std::end(views),[&](Rect r){return r.contains(x,y);});
             viewControl|=modes[0].contains(x,y)||modes[1].contains(x,y);
             if(keyEditor.down(x,y,right,input,book(),write,viewControl))return -1;
@@ -350,6 +367,12 @@ public:
             return -1;
         }
         if (viewport.contains(x,y)) {
+            if(right){
+                auto route=book().route(noteFor(std::min(chosen,strokes-1)));surfaceRecipe=book().recipe(route.assigned()?route.index:0);
+                art::Point pt;float along=position(x)*.01f,side=0;
+                if(scene.locate(x,y,pose.threeD,pt,true)==0){along=pt.along;side=pt.side;}
+                surfaceRecipe.set(execution::X,127*along);surfaceRecipe.set(execution::Y,64+63*side);surfaceAudition=true;return -1;
+            }
             art::Point pt;
             int hit=pose.surface?scene.locate(x,y,pose.threeD,pt):scene.pick(x,y,pose.threeD);
             if(!right && hit==1) return first+Knock;
@@ -370,7 +393,7 @@ public:
             write(Model,float(kits[i].model));
             return -1;
         }
-        if(pose.surface&&pointPad.down(x,y,right,pointData(),input,write)){
+        if(false&&pointPad.down(x,y,right,pointData(),input,write)){
             if(pointPad.drag>=0)drag=-3;
             return -1;
         }
@@ -379,7 +402,7 @@ public:
             else{drag=-2;turn={y,float(chosen)};}
             return -1;
         }
-        for(int j=pose.surface?3:1;j<4;++j){
+        for(int j=1;j<4;++j){
             int i=quick(j),var=depthId(i);
             if(var<0)continue;
             if(playPress(x,y,right,input,turn,drag,j,i,get(i),defaults[i],units(i),var,get(var),write))return -1;
@@ -411,7 +434,7 @@ public:
             return -1;
         }
         if(beginPiano(x,y)) {
-            pianoStart=Clock::now();
+            pianoStart=Clock::now();editHold=pianoNote;
             return -1;
         }
         int n=pm::ui::dockName.contains(x,y)?chosen:surface(x,y);
@@ -421,6 +444,9 @@ public:
         return key;
     }
     int hold(Clock::time_point now) {
+        if(!scrolling&&editHold>=0&&now-pianoStart>std::chrono::milliseconds(500)){
+            int stopNote=padRoll>=0?keyOff+padRoll:-1;keyEditor.choose(editHold,0);editHold=padRoll=pianoNote=-1;dirty=true;return stopNote;
+        }
         if(!scrolling && (pianoNote!=manual||book().route(pianoNote).assigned()) && sustained(pianoNote) && padRoll<0 &&
            now-pianoStart>std::chrono::milliseconds(105)) {
             padRoll=pianoNote;
@@ -430,6 +456,7 @@ public:
         return -1;
     }
     int up(int x,int y) {
+        editHold=-1;
         keyEditor.drag=-1;
         int note=endPiano(x,y);
         drag=pianoNote=-1; rotating=scrolling=false; dirty=true;
@@ -445,3 +472,4 @@ public:
     }
 };
 } // namespace surco
+

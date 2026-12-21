@@ -2,6 +2,11 @@
 #include "DistrhoUI.hpp"
 #include "vendor/pulso/common/include/pm/ui/studio.hpp"
 #include "Draw.hpp"
+#include <sstream>
+#ifdef PULSO_BROWSER_UI
+#include "studio-panels.hpp"
+#include "execution-editor.hpp"
+#endif
 
 START_NAMESPACE_DISTRHO
 using namespace surco;
@@ -20,6 +25,7 @@ class Editor final : public UI {
         editing=-1;
     }
     void write(int i,float v) {
+        if(i>=execution::first){v=execution::clean(i,v);if(panel.get(i)==v)return;editParameter(i,true);panel.feedback(i,v);setParameterValue(i,v);editParameter(i,false);return;}
         v=clean(i,v);
         if (panel.get(i)==v) return;
         if(panel.drag==Position && panel.pose.surface && (i==Lateral || i==Position)) {
@@ -31,6 +37,7 @@ class Editor final : public UI {
             finish(); editParameter(i,true); editing=i;
         }
         panel.feedback(i,v);
+        if(i==Lateral&&panel.drag==Position){std::string command="2 "+std::to_string(v);setState("touchSurface",command.c_str());}
         setParameterValue(i,v);
         if (panel.drag<0) finish();
     }
@@ -46,6 +53,13 @@ class Editor final : public UI {
         return true;
     }
 
+    void flushAudition(){
+        if(panel.surfaceAudition){panel.surfaceAudition=false;std::ostringstream out;out<<108;for(double x:panel.surfaceRecipe.v)out<<" "<<x;setState("executionPreview",out.str().c_str());}
+        if(!panel.keyEditor.audition)return;
+        panel.keyEditor.audition=false;panel.keyEditor.ensure(panel.book());
+        std::ostringstream out;out<<108;for(double x:panel.keyEditor.draft.recipe.v)out<<" "<<x;
+        setState("executionPreview",out.str().c_str());
+    }
     int studioEdit=-1;
     void endStudio(){
         if(studioEdit>=0)editParameter(studioEdit,false);
@@ -57,6 +71,7 @@ class Editor final : public UI {
         if(panel.studioPanel.drag<0)endStudio();
     }
     void parameterChanged(uint32_t i,float v) override {
+        if(i>=execution::first){panel.feedback(i,v);repaint();return;}
         auto& model=panel.studioPanel;
         if(model.modelChange(i,v)){
             if(i==unsigned(model.options.base+pm::model::polar))panel.cameraChanged();
@@ -82,7 +97,7 @@ class Editor final : public UI {
             panel.cameraChanged();repaint();return true;
         }
         if (e.press && (e.mod&(kModifierAlt|kModifierControl|kModifierSuper))) return false;
-        if(panel.input.active()&&e.press){
+        if((panel.input.active()||panel.keyEditor.open())&&e.press){
             panel.type(pm::ui::editorKey(e.key,kKeyPad0,kKeyPad1,kKeyPadEnter,kKeyPadDecimal,kKeyPadSubtract),
                        [this](int i,float v){write(i,v);});
             repaint();return true;
@@ -92,7 +107,10 @@ class Editor final : public UI {
     bool onMouse(const MouseEvent& e) override {
         pm::ui::DialModifiers modifiers(e.press&&e.button==kMouseButtonLeft&&(e.mod&kModifierShift));
         int x=view().localX(e.pos.getX()),y=view().localY(e.pos.getY());
-        if(panel.studioPanel.mouse(panel.micStrip(),panel.stripVisible(),panel.pose.threeD,x,y,e.press,
+        if(e.press&&e.button==kMouseButtonLeft&&(e.mod&kModifierControl)&&pm::ui::Piano::area.contains(x,y)){
+            int note=panel.noteAt(x,y);if(note>=0){panel.keyEditor.choose(note,0);panel.dirty=true;repaint();return true;}
+        }
+        if(panel.studioPanel.mouse(panel.micStrip(),panel.stripVisible()||panel.keyEditor.sceneEdit,panel.pose.threeD,x,y,e.press,
                            e.button==kMouseButtonMiddle,e.mod&kModifierShift,e.mod&kModifierControl,
                            [this](int i,float v){writeStudio(i,v);})){
             if(e.press)panel.input.cancel();
@@ -102,7 +120,7 @@ class Editor final : public UI {
         finish();
         if (e.press) play(panel.down(x,y,e.button==kMouseButtonRight,[this](int i,float v){write(i,v);}));
         else play(panel.up(x,y));
-        repaint();
+        flushAudition();repaint();
         return true;
     }
     bool onMotion(const MotionEvent& e) override {
@@ -115,13 +133,14 @@ class Editor final : public UI {
         return panel.drag!=-1 || panel.scrolling || panel.movingCamera();
     }
     bool onScroll(const ScrollEvent& e) override {
+        if(panel.keyEditor.scroll(view().localX(e.pos.getX()),view().localY(e.pos.getY()),e.delta.getY()+e.delta.getX(),e.mod&kModifierControl,e.mod&kModifierShift,panel.book())){repaint();return true;}
         return panel.wheel(view().localX(e.pos.getX()),view().localY(e.pos.getY()),
                            e.delta.getY()+e.delta.getX());
     }
     void uiIdle() override {
         if(panel.studioPanel.loadIR){panel.studioPanel.loadIR=false;requestStateFile("pulsoIR");}
         if(panel.studioPanel.inspecting()){panel.studioPanel.phase+=.13;panel.dirty=true;repaint();}
-        play(panel.hold(Clock::now()));
+        play(panel.hold(Clock::now()));flushAudition();
         if (panel.dirty && Clock::now()>=next) repaint();
     }
 #ifdef SURCO_PORTABLE_UI
@@ -151,6 +170,7 @@ class Editor final : public UI {
 public:
 #ifdef PULSO_BROWSER_UI
 #include "cc-adapter.inc"
+#include "Browser.inc"
 #endif
     Editor():UI(Canvas::width,Canvas::height) {
         panel.studioPanel.options.multi=DISTRHO_PLUGIN_NUM_OUTPUTS>2;
@@ -160,3 +180,4 @@ public:
 };
 UI* createUI() { return new Editor; }
 END_NAMESPACE_DISTRHO
+

@@ -16,7 +16,8 @@ root=$(mktemp -d)
 trap 'rm -rf "$root"' EXIT
 chmod 755 "$root"
 mkdir -p "$root"/{DEBIAN,usr/lib/surco-scrapers/vst3,usr/share/doc/surco}
-install -m755 packaging/debian/{config,postinst,postrm} "$root/DEBIAN/"
+install -m755 packaging/debian/config "$root/DEBIAN/"
+sh Source/vendor/pulso/common/tools/build/debian/hooks.sh "$root" Surco surco-scrapers "$v"
 install -m644 packaging/debian/templates "$root/DEBIAN/"
 cat > "$root/DEBIAN/control" <<CONTROL
 Package: surco-scrapers
@@ -34,7 +35,7 @@ install -Dm755 Source/standalone/out/Surco "$root/usr/lib/surco-scrapers/Surco"
 install -Dm644 "$deps/linux/libSDL2-2.0.so" "$root/usr/lib/surco-scrapers/libSDL2-2.0.so.0"
 ln -s ../lib/surco-scrapers/Surco "$root/usr/bin/surco"
 install -Dm644 packaging/surco.desktop "$root/usr/share/applications/surco.desktop"
-cp -r bin/{Surco,SurcoMulti}.vst3 "$root/usr/lib/surco-scrapers/vst3/"
+cp -r bin/{Surco,SurcoMulti}-"$v".vst3 "$root/usr/lib/surco-scrapers/vst3/"
 cp Source/standalone/PLAY.txt "$root/usr/share/doc/surco/"
 notices="$root/usr/share/doc/surco/copyright"
 cat Source/standalone/out/Surco.app/Contents/Resources/Notices.txt > "$notices"
@@ -45,4 +46,4 @@ done
 mkdir -p "$root/usr/lib/clap"
 cp bin/{Surco,SurcoMulti}-"$v".clap "$root/usr/lib/clap/"
 dpkg-deb --root-owner-group --build "$root" "dist/Surco-${v}-Linux-amd64.deb"
-uv run -m zipfile -c "dist/Surco-$v-Linux-VST3.zip" bin/{Surco,SurcoMulti}.vst3 "$notices" Source/standalone/PLAY.txt
+uv run -m zipfile -c "dist/Surco-$v-Linux-VST3.zip" bin/{Surco,SurcoMulti}-"$v".vst3 "$notices" Source/standalone/PLAY.txt

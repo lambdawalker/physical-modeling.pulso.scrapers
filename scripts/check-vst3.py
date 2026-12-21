@@ -10,5 +10,6 @@ import sys
 
 checker = Path(__file__).resolve().parents[1] / "Source/vendor/pulso/common/tools/check_vst3.py"
 folder = Path(sys.argv[1])
+version = (Path(__file__).resolve().parents[1] / "VERSION").read_text().strip()
 subprocess.run([sys.executable, checker, "--load",
-                folder / "Surco.vst3", folder / "SurcoMulti.vst3"], check=True)
+                folder / f"Surco-{version}.vst3", folder / f"SurcoMulti-{version}.vst3"], check=True)

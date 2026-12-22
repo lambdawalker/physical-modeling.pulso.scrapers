@@ -313,20 +313,22 @@ class Draw {
     }
     bool active(int i) const {return panel.flash.intensity(now,.26)>0 && panel.flash.key()==i;}
     void triggers(){
-        text(24,540,"Strokes",14,amber,0,true);
-        text(24,579,"Accents",14,mint,0,true);
-        for(int n=0;n<pads;++n) {
-            auto r=pad(n);
-            unsigned accent=n<8?amber:n<strokes?mint:0xd2b4fb;
-            bool lit=active(n);
-            g.frame(r,lit?accent:panel.hover==n?theme::raised:n>=strokes?0x302b40:theme::surface,
-                    5,panel.hover==n||panel.chosen==n?accent:edge);
-            box({r.x+6,r.cy()-11,22,22},well,4);
-            char key[2]={char(std::toupper(keys[n])),0};
-            text(r.x+17,r.cy()+5,key,13,accent,1,true);
-            char label[25],shortName[12];panel.keyName(noteFor(n),label);
-            std::snprintf(shortName,sizeof shortName,"%.10s",label);
-            text(r.x+33,r.cy()+5,shortName,n==24?12:13,lit?bg:ink);
+        if(!panel.nativeWorkspace){
+            text(24,540,"Strokes",14,amber,0,true);
+            text(24,579,"Accents",14,mint,0,true);
+            for(int n=0;n<pads;++n) {
+                auto r=pad(n);
+                unsigned accent=n<8?amber:n<strokes?mint:0xd2b4fb;
+                bool lit=active(n);
+                g.frame(r,lit?accent:panel.hover==n?theme::raised:n>=strokes?0x302b40:theme::surface,
+                        5,panel.hover==n||panel.chosen==n?accent:edge);
+                box({r.x+6,r.cy()-11,22,22},well,4);
+                char key[2]={char(std::toupper(keys[n])),0};
+                text(r.x+17,r.cy()+5,key,13,accent,1,true);
+                char label[25],shortName[12];panel.keyName(noteFor(n),label);
+                std::snprintf(shortName,sizeof shortName,"%.10s",label);
+                text(r.x+33,r.cy()+5,shortName,n==24?12:13,lit?bg:ink);
+            }
         }
         int current=panel.chosen;
         char label[25],shortName[16];panel.keyName(noteFor(current),label);

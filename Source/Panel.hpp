@@ -66,6 +66,7 @@ class Panel: public pm::ui::PairPiano {
         studioPanel.placePhysical(pose,0,m.angle,m.distance,int(m.type),{18,6,6},10);
         scene.update(pose);dirty=true; }
 public:
+    bool nativeWorkspace=false;
     pm::ui::StudioPanel studioPanel{total,viewport,true,.6f,1.8f,pm::model::ridge,total+int(pm::dsp::studio::count)+int(pm::dsp::studio::extension(1))};
     bool stripVisible()const{return menu<0&&!(pose.surface&&pointPad.open)&&!keyEditor.open();}
     pm::ui::MicStrip micStrip()const{
@@ -299,7 +300,7 @@ public:
         rotating=scrolling=false;dirty=true;
     }
     int surface(int x,int y) const {
-        for (int i=0; i<pads; ++i) if (pad(i).contains(x,y)) return i;
+        if(!nativeWorkspace)for (int i=0; i<pads; ++i) if (pad(i).contains(x,y)) return i;
         return -1;
     }
     bool placeDraftOnScene(int x,int y) {

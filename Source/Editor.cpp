@@ -37,7 +37,7 @@ class Editor final : public UI {
     void refreshNative(){
         native.catalog.clear();
         for(int i:assignable){if(!panel.visible(i))continue;auto k=specs[i];const int v=depthId(i);
-            native.add({i,v,controller(panel.routes,i,lastAssignable(panel.values)),v>=0?panel.depthCC(v):-1,k.name,i==Tempo?"Groove":"Body Mix",{},panel.get(i),k.lo,k.hi,k.initial,v>=0?panel.get(v):0,units(i)});
+            native.add({i,v,controller(panel.routes,i,lastAssignable(panel.values)),v>=0?panel.depthCC(v):-1,k.name,i==Tempo?"Groove":"Body Mix",i==Tempo&&panel.get(i)<40?"Auto":"",panel.get(i),k.lo,k.hi,k.initial,v>=0?panel.get(v):0,units(i)});
         }
         native.filter();
     }

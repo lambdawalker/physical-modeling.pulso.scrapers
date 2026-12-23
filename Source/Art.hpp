@@ -6,7 +6,8 @@
 namespace surco {
 namespace art=pulso::art::scrapers;
 constexpr unsigned paint[]={0xeaa243,0xcf7137,0xbac8d5,0xd5be95,0x91a9bd,
-                             0xd89432,0xdb673a,0xf5c475,0xc9d8e1,0xeeae54,0xb67644,0xb7c1cd};
+                             0xd89432,0xdb673a,0xf5c475,0xc9d8e1,0xeeae54,0xb67644,0xb7c1cd,
+                             0xf4b66d,0xb77949,0xef7945,0xd79832,0xb75837,0x97acb9};
 static_assert(std::size(paint)==std::size(profiles));
 inline void appearance(art::Pose& h,const Patch& p) {
     using F=art::Form;

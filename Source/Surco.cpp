@@ -14,7 +14,7 @@ class Surco final : public Plugin {
     bool running=false;
     pm::midi::EventOrder<MidiEvent> midi;
 public:
-    Surco(): Plugin(execution::end,0,1) {
+    Surco(): Plugin(execution::parameterCount,0,1) {
         engine.studio.options.setup(pm::model::ridge,modelStart,DISTRHO_PLUGIN_NUM_OUTPUTS>2);
     }
     void initState(uint32_t,State& state) override{
@@ -50,6 +50,19 @@ public:
     }
 #endif
     void initParameter(uint32_t i, Parameter& p) override {
+        if(i==execution::guiroVoice) {
+            p.name="Guiro voice";p.symbol="guiro_voice";
+            p.hints=kParameterIsInteger|kParameterIsAutomatable;
+            p.ranges.min=p.ranges.def=0;
+            p.ranges.max=std::size(guiros);
+            auto* items=new ParameterEnumerationValue[std::size(guiros)+1];
+            p.enumValues.values=items;p.enumValues.count=std::size(guiros)+1;
+            p.enumValues.restrictedMode=true;
+            for(unsigned j=0;j<=std::size(guiros);++j) {
+                items[j].value=float(j);items[j].label=j?guiros[j-1].name:"Use Profile";
+            }
+            return;
+        }
         if(i>=execution::first){
             char name[80],symbol[80];std::snprintf(name,sizeof name,"Execution storage %u",i-execution::first);std::snprintf(symbol,sizeof symbol,"physical_execution_%u",i-execution::first);
             p.name=name;p.symbol=symbol;p.hints=kParameterIsHidden|kParameterIsInteger;p.ranges.min=p.ranges.def=0;p.ranges.max=execution::clean(i,16777215);return;

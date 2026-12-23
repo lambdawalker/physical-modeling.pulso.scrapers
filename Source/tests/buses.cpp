@@ -93,10 +93,10 @@ void check(const char* path, bool multi) {
     block.nframes=frames; block.num_output_buses=buses; block.outputs=buffers;
     block.input_events=reinterpret_cast<v3_event_list**>(&list);
     static Point mode(paramBase+Surface,0),model(paramBase+Model,0),
-        y(midiBase+25,96./127),lean(midiBase+26,1);
-    static Point* assignments[]={&mode,&model,&y,&lean};
+        guiro(paramBase+execution::guiroVoice,0),y(midiBase+25,96./127),lean(midiBase+26,1);
+    static Point* assignments[]={&mode,&model,&guiro,&y,&lean};
     v3_param_changes_cpp input{};
-    input.changes.get_param_count=[](void*)->int32_t{return mode.value?4:2;};
+    input.changes.get_param_count=[](void*)->int32_t{return mode.value?5:3;};
     input.changes.get_param_data=[](void*,int i){
         return reinterpret_cast<v3_param_value_queue**>(&assignments[i]);
     };
@@ -106,11 +106,13 @@ void check(const char* path, bool multi) {
     for (double sr:{44100.,48000.,96000.}) {
         v3_process_setup setup{V3_REALTIME,V3_SAMPLE_32,frames,sr};
         assert(proc.setup_processing(processor,&setup)==0);
-        for (int n=30; n<first+strokes+2; ++n) {
+        for (int n=30; n<first+strokes+2+int(std::size(guiros)); ++n) {
             if(n==stop) continue;
             int profile=n-(first+strokes);
             mode.value=profile>=0;
-            model.value=std::max(0,profile)/double(lastProfile);
+            int base=std::clamp(profile,0,1),voice=std::max(0,profile-1);
+            model.value=base/double(lastProfile);
+            guiro.value=voice/double(std::size(guiros));
             pitch=profile>=0?first:n;
             assert(comp.set_active(component,1)==0);
             assert(proc.set_processing(processor,1)==0);
@@ -119,7 +121,8 @@ void check(const char* path, bool multi) {
             Engine engine;
             engine.studio.options.setup(pm::model::ridge,0,multi);
             engine.set(Surface,mode.value);
-            engine.set(Model,std::max(0,profile));
+            engine.set(Model,base);
+            engine.set(execution::guiroVoice,voice);
             Event score[]={{86,3,{0xb0,25,96}},{86,3,{0xb0,26,127}},{317,3,{0x90,uint8_t(pitch),108}}};
             engine.render(reference,frames,score+(profile<0?2:0),profile<0?1:3,sr,false);
             for (int ch=0; ch<2*buses; ++ch) {

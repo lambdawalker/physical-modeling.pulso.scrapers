@@ -47,6 +47,10 @@ def track(name,source,n,seconds):
 
 with wave.open(str(root/'Demos/Surco.wav')) as demo:
     feature=track('Cuban Gourd',demo,0,8)
+guiros=re.findall(r'\{"([^"]+)", Shape::',(root/'Source/Guiros.hpp').read_text())
+with wave.open(str(root/'Demos/Guiros.wav')) as demo:
+    assert demo.getnframes()==3*demo.getframerate()*len(guiros)
+    voices=''.join(track(name,demo,i+1,3) for i,name in enumerate(guiros))
 with wave.open(str(root/'Demos/Profiles.wav')) as demo:
     assert demo.getnframes()==2*demo.getframerate()*len(names)
     grid=''.join(track(name,demo,i+1,2) for i,name in enumerate(names))
@@ -79,12 +83,16 @@ footer{padding:20px 0;line-height:1.6}h2{font-size:20px;margin:24px 0 4px}
 <h1>Hear the scraper cross the ridges</h1>
 <p>Play the four-bar demo at 120 BPM. Listen for the long drag, two short returns and the roll in the final bar.</p>
 FEATURE
+<h2>Six new güiros</h2>
+<p>Listen to the first two strokes on each instrument. The same long scrape goes from soft to loud.
+All six clips use the same gain. Try Claro and Metal to hear the stick and rake side by side.</p>
+<section>VOICES</section>
 <h2>Compare the revised strokes</h2>
 <p>Each pair plays the same MIDI through two versions of Surco. The clips are matched in level.
 Listen for the pause in the gourd return and the quiet steel strokes. In Key release,
 each note lasts longer than the one before it. Five scrapers moves from Matched to wood, steel, wire and nylon.</p>
 <section class="pairs">PAIRS</section>
-<h2>Compare the twelve profiles</h2>
+<h2>Compare the twelve original profiles</h2>
 <p>Each button plays the same two seconds with room and gesture variation off. Try Wood Fish, then Merengue Pro.</p>
 <section>GRID</section>
 <footer id="status" aria-live="polite">Choose a waveform to play. Press Escape to stop.</footer></main>
@@ -113,5 +121,5 @@ for(const button of document.querySelectorAll('button')){
 document.onkeydown=e=>{if(e.key==='Escape')end()};
 </script></html>
 """
-out.write_text(page.replace('FEATURE',feature).replace('GRID',grid).replace('PAIRS',comparison),encoding='utf-8')
+out.write_text(page.replace('FEATURE',feature).replace('VOICES',voices).replace('GRID',grid).replace('PAIRS',comparison),encoding='utf-8')
 print(out)

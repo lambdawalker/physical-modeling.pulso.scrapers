@@ -38,7 +38,9 @@ or both to zero to repeat the same target. Set Humanize to zero to isolate
 the target from the scrape’s natural path variation.
 
 Drag along the ridges or play Q R E on the Cuban gourd. Try the metal
-güira with V held down. Click the instrument name for all 12 profiles.
+güira with V held down. Click the instrument name for all 18 profiles.
+Try Guiro Claro, Liso, Vivo, Sol, Seda and Metal. With a MIDI keyboard,
+play note 36 softly and then firmly to hear the change in contact tone.
 The matched scraper follows the instrument. Choose a different tool on
 the right. The six buttons on top change only the body profile.
 

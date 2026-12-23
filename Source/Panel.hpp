@@ -40,8 +40,8 @@ constexpr Dial control(int i,bool depth=false){
     return {{x-22,y+39,44,44},{x-44,y+83,88,21},{x-31,y+19,62,19}};
 }
 constexpr Rect profileBox(int d){return {30+304*d,125,294,34};}
-constexpr Rect menuItem(int i){return {34+(i/6)*532,135+(i%6)*59,520,51};}
-constexpr int order[]={0,10,1,3,2,4,11,9,8,5,6,7};
+constexpr Rect menuItem(int i){return {34+(i/6)*354,135+(i%6)*59,342,51};}
+constexpr int order[]={0,10,1,12,13,17,16,15,14,3,2,4,11,9,8,5,6,7};
 static_assert(std::size(order)==std::size(profiles));
 inline pm::ui::Scale units(int i){return {specs[i].unit,i==Pitch||i==Master?1:0};}
 constexpr int keyOff=128;
@@ -108,7 +108,18 @@ public:
     }
     Routes routes{};
     pm::ui::Entry input;
-    float get(int i)const{return i>=execution::first?(i<execution::end?executionData[i-execution::first]:0):i>=depthStart?depths[i]:isMap(i)?float(routes[mappedControl(i)]):values[i];}
+    // The picker is a single list. Keep both independently automated host
+    // values even if the base profile changes under a selected guiro.
+    int baseModel=0,guiro=0;
+    template<class Write> void selectBody(int id,Write write) {
+        if(id<0||id>=int(profiles.size()))return;
+        if(id<videoCount)write(Model,float(id));
+        write(execution::guiroVoice,float(std::max(0,id-videoCount+1)));
+    }
+    float get(int i)const{
+        if(i==Model)return float(baseModel);
+        if(i==execution::guiroVoice)return float(guiro);
+        return i>=execution::first?(i<execution::end?executionData[i-execution::first]:0):i>=depthStart?depths[i]:isMap(i)?float(routes[mappedControl(i)]):values[i];}
     bool visible(int i) const {return !retired(i)&&i<=lastAssignable(values);}
     template<class Write>void type(unsigned key,Write write){
         if(input.active()&&input.id>=previewTag&&input.id<previewTag+execution::Fields){
@@ -237,6 +248,15 @@ public:
         return true;
     }
     void feedback(unsigned i,float v) {
+        if(i==Model || i==execution::guiroVoice) {
+            if(i==Model)baseModel=int(clean(i,v));
+            else guiro=int(execution::clean(i,v));
+            int model=instrumentId(baseModel,guiro);
+            if(int(values[Model])==model)return;
+            values[Model]=float(model);
+            pointPad.open=false;contactInfo=0;pose.contact=0;
+            updatePose();dirty=true;return;
+        }
         if(i>=execution::first){if(i<execution::end)executionData[i-execution::first]=execution::clean(i,v);dirty=true;return;}
         if (i>=total) return;
         v=clean(i,v);
@@ -248,7 +268,7 @@ public:
         } else if (isInput(i)) {
             if (values[i]==v) return;
             values[i]=v;
-            if(i==Surface || i==Model || i==Tool) {
+            if(i==Surface || i==Tool) {
                 pointPad.open=false;contactInfo=0; pose.contact=0;
                 updatePose();
             } else if(i==Ridges || i==Angle) {
@@ -392,14 +412,18 @@ public:
         if (panic.contains(x,y)) {menu=-1;return uiStop;}
         if(menu>=0) {
             for(int i=0;i<options();++i)
-                if(menuItem(i).contains(x,y)) write(Model+menu,float(menuId(i)));
+                if(menuItem(i).contains(x,y)) {
+                    if(menu==0)selectBody(menuId(i),write);
+                    else write(Tool,float(menuId(i)));
+                    break;
+                }
             menu=choice=-1;return -1;
         }
         if(pm::ui::profileName.contains(x,y)) {menu=0;choice=-1;return -1;}
         if(pm::ui::profile.contains(x,y)) {
             int k=int(std::find(std::begin(order),std::end(order),int(values[Model]))-std::begin(order));
             int jump=x<pm::ui::profileName.x?int(std::size(order))-1:1;
-            write(Model,float(order[(k+jump)%std::size(order)]));
+            selectBody(order[(k+jump)%std::size(order)],write);
             return -1;
         }
         for(int d=0;d<2;++d) if(profileBox(d).contains(x,y)) {
@@ -446,7 +470,7 @@ public:
             return -1;
         }
         for (int i=0; i<int(std::size(kits)); ++i) if (kit(i).contains(x,y)) {
-            write(Model,float(kits[i].model));
+            selectBody(kits[i].model,write);
             return -1;
         }
         if(false&&pointPad.down(x,y,right,pointData(),input,write)){

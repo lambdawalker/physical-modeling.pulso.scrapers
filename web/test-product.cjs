@@ -15,7 +15,12 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+deco
   await page.selectOption('#view','html');await page.waitForFunction(()=>!document.querySelector('#view').disabled);await page.locator('.controls-panel .knob').first().waitFor();
   const slot=page.locator('.slot-strip .slot-card[data-slot]'),preset=page.locator('.drum-preset');assert.equal(await slot.count(),1,'Surco has one physical scraper');
   const initialPreset=await preset.inputValue(),nextPreset=await preset.locator('option').nth(1).getAttribute('value');
-  for(const id of [nextPreset,initialPreset]){await preset.selectOption(id);await page.waitForFunction(()=>document.querySelector('.slot-strip .slot-card[data-slot]')?.getAttribute('aria-label').includes(document.querySelector('.drum-preset').selectedOptions[0].textContent));}
+  assert.equal(await preset.locator('option').count(),18);
+  for(const [id,voice] of [[nextPreset,0],['12',1],['17',6],[initialPreset,0]]){
+    await preset.selectOption(id);
+    await page.waitForFunction(()=>document.querySelector('.slot-strip .slot-card[data-slot]')?.getAttribute('aria-label').includes(document.querySelector('.drum-preset').selectedOptions[0].textContent));
+    await page.waitForFunction(async expected=>(await window.testNode.getParameterValues(false))['4564']?.value===expected,voice);
+  }
   assert((await slot.innerText()).includes('GOURD'),'The native scraper preset code is displayed');
   const baseline=await page.evaluate(()=>window.testNode.getParameterValues(false));
   const vibration=page.getByRole('button',{name:'Vibration',exact:true}),motion=await vibration.getAttribute('aria-pressed');assert(['true','false'].includes(motion));await vibration.click();assert.equal(await vibration.getAttribute('aria-pressed'),String(motion!=='true'));await vibration.click();assert.equal(await vibration.getAttribute('aria-pressed'),motion);assert.deepEqual(await page.evaluate(()=>window.testNode.getParameterValues(false)),baseline,'View toggles must not write sound parameters');
@@ -42,7 +47,14 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+deco
   await page.getByRole('button',{name:'Return to profile editor',exact:true}).click();await dialog.waitFor();assert.equal(await pressure.inputValue(),'73');
   const draftXY=await draftPad.locator('.surface-values input').evaluateAll(inputs=>inputs.map(input=>input.value));
   await dialog.getByRole('button',{name:'Edit on 3D instrument',exact:true}).click();await stage.scrollIntoViewIfNeeded();const sceneBox=await stage.boundingBox();await silence();await page.mouse.click(sceneBox.x+sceneBox.width*.65,sceneBox.y+sceneBox.height*.5,{button:'right'});await page.waitForFunction(()=>window.peak>1e-6);
-  const beforeCamera=await stage.screenshot();await page.mouse.move(sceneBox.x+sceneBox.width*.4,sceneBox.y+sceneBox.height*.5);await page.mouse.down({button:'middle'});await page.mouse.move(sceneBox.x+sceneBox.width*.5,sceneBox.y+sceneBox.height*.6,{steps:6});await page.mouse.up({button:'middle'});await page.waitForTimeout(150);assert(!beforeCamera.equals(await stage.screenshot()),'Middle drag still orbits during draft editing');
+  const beforeCamera=await stage.screenshot();await page.mouse.move(sceneBox.x+sceneBox.width*.4,sceneBox.y+sceneBox.height*.5);await page.mouse.down({button:'middle'});await page.mouse.move(sceneBox.x+sceneBox.width*.5,sceneBox.y+sceneBox.height*.6,{steps:6});await page.mouse.up({button:'middle'});
+  // Wait for the software renderer to present the new view on slow CI hosts.
+  let orbited=false;
+  for(let i=0;i<15&&!orbited;i++){
+    await page.waitForTimeout(100);
+    orbited=!beforeCamera.equals(await stage.screenshot());
+  }
+  assert(orbited,'Middle drag still orbits during draft editing');
   await page.getByRole('button',{name:'Return to profile editor',exact:true}).click();await dialog.waitFor();assert.deepEqual(await draftPad.locator('.surface-values input').evaluateAll(inputs=>inputs.map(input=>input.value)),draftXY,'Right audition and camera controls must preserve draft position');
   await dialog.getByRole('button',{name:'Audition draft',exact:true}).click();await page.waitForTimeout(100);
   assert.deepEqual(await page.evaluate(()=>window.testNode.getParameterValues(false)),baseline,'Draft audition must not write state');

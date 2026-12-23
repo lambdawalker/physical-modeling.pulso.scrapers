@@ -19,7 +19,7 @@ namespace {
 struct Audio {
     static_assert(std::atomic<float>::is_always_lock_free && std::atomic<unsigned>::is_always_lock_free);
     Engine engine;
-    std::atomic<float> controls[execution::end]{}, hits[3]{};
+    std::atomic<float> controls[execution::parameterCount]{}, hits[3]{};
     std::atomic<unsigned> read{0},write{0},silence{0};
     static constexpr unsigned capacity=128;
     Event queue[capacity]{};
@@ -44,7 +44,7 @@ struct Audio {
         auto& a=*static_cast<Audio*>(ptr);
         for(int i=0;i<total;++i) if(isInput(i) || isMap(i) || i>=depthStart) a.engine.set(i,a.controls[i].load());
         for(int j=0;j<int(pm::dsp::studio::count)+int(pm::dsp::studio::extension(1));++j)a.engine.studio.set(j,a.controls[total+j].load());
-        for(int i=execution::first;i<execution::end;i++)a.engine.set(i,a.controls[i].load());
+        for(int i=execution::first;i<execution::parameterCount;i++)a.engine.set(i,a.controls[i].load());
         unsigned start=a.read.load(),end=a.write.load(),n=end-start;
         Event events[capacity];
         for (unsigned i=0; i<n; ++i) events[i]=a.queue[(start+i)%capacity];

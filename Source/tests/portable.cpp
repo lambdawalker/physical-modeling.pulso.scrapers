@@ -29,7 +29,18 @@ int main(){
  }
  Portable output;Panel panel;auto write=[&](int id,float value){panel.feedback(id,value);};
  for(Canvas v:{Canvas{840,600},Canvas{1120,800},Canvas{1451,861},Canvas{2240,1600}}){Draw(output,panel,v);assert(output.screen.w<=v.w&&output.screen.h<=v.h);assert(panel.scene.pick(239,280,true)==0);}
- for(int m=0;m<=lastProfile;m++){panel.feedback(Model,m);Draw(output,panel,{1120,800});}
+ // Use the real menu hit boxes, including the new third column.
+ for(int j=0;j<int(std::size(order));++j){
+  panel.menu=0;Draw(output,panel,{1120,800});
+  auto r=menuItem(j);int base=int(panel.get(Model));
+  panel.down(r.cx(),r.cy(),false,write);panel.up(r.cx(),r.cy());
+  assert(panel.menu==-1 && panel.values[Model]==order[j]);
+  assert(panel.get(Model)==(order[j]<videoCount?order[j]:base));
+  assert(panel.get(execution::guiroVoice)==std::max(0,order[j]-videoCount+1));
+ }
+ panel.feedback(execution::guiroVoice,6);panel.feedback(Model,11);
+ assert(panel.values[Model]==17 && panel.get(Model)==11);
+ panel.feedback(execution::guiroVoice,0);assert(panel.values[Model]==11);
  panel.feedback(Model,0);panel.feedback(Surface,0);panel.keyEditor.choose(36,0);panel.keyEditor.ensure(panel.book());
  double original=panel.book().recipe(0)[execution::Pressure];panel.keyEditor.draft.edit(execution::Pressure,89);assert(panel.book().recipe(0)[execution::Pressure]==original);
  for(int page=0;page<5;page++){panel.keyEditor.page=page;Draw(output,panel,{1120,800});}

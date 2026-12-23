@@ -18,7 +18,7 @@ class Scrape {
     } noise;
     struct Band {
         pm::dsp::Resonator shell, contact;
-        double body=0, rasp=0, coupling=1;
+        double body=0, rasp=0, coupling=1, hardness=1;
     };
     Band modes[std::size(centers)]{};
     Contact contactPatch;
@@ -32,6 +32,10 @@ class Scrape {
     // A flexible rake stores energy on first contact. Unloading the tines
     // produces a short, diffuse attack in addition to individual ridge hits.
     double flex=0, loss=0, liftStep=0, release=1;
+    // A deflected stick can lose and regain contact several times while
+    // unloading. Accumulate only the work actually released between slips.
+    double slipEnergy=0;
+    int slipCountdown=0;
     bool metal=false, lifting=false;
     int model=-1, tool=-1, teeth=0, rows=0, tail=0;
     bool active=false, hand=false;
@@ -41,6 +45,25 @@ class Scrape {
     std::array<int,10> index{};
     std::array<double,10> stagger{};
     static double sqr(double x) {return x*x;}
+    // The rake rests against the shell before a light stroke. MIDI velocity
+    // sets both the applied work and the contact bandwidth. Blend modal
+    // powers on each new touch, leaving existing vibrations untouched.
+    double loadContact(double v) {
+        if(model<videoCount)return v;
+        const auto& f=profiles[model];
+        const auto& response=responses[model-videoCount];
+        double t=std::clamp(2*v,0.,2.);
+        bool soft=t<1;
+        double mix=soft?t:t-1;
+        for(size_t i=0;i<std::size(modes);++i) {
+            double a=soft?response.soft[i]:f.weights[i];
+            double b=soft?f.weights[i]:response.hard[i];
+            modes[i].hardness=std::sqrt(std::lerp(a*a,b*b,mix));
+        }
+        double force=soft?std::lerp(response.low,response.medium,mix)
+                         :std::lerp(response.medium,1.,mix);
+        return force*std::min(1.,127*v)*response.trim*(1-response.softLoss*(1-v));
+    }
     void tune(pm::dsp::Resonator& m,double hz,double width) {
         double r=std::exp(-pi*width/rate), a=2*pi*std::min(.48,hz/rate);
         m.c=r*std::cos(a); m.s=r*std::sin(a);
@@ -85,10 +108,14 @@ public:
         if(changed || n!=rows || tool!=pick) {
             if(changed) {
                 for(auto& m:modes) m={};
-                friction=flex=0;
+                friction=flex=slipEnergy=0;slipCountdown=0;
                 footprint=-1;
             }
             model=id; tool=pick; rows=n; teeth=prongs(patch);
+            if(changed) {
+                metal=f.shape==Shape::Steel;
+                level=loadContact(strength);
+            }
             scatter=f.roughness;
             if(pick==1) scatter*=.47;
             if(pick==2) scatter=.57;
@@ -102,7 +129,11 @@ public:
                 offset[j]=teeth==1?0:(.36*stagger[j]+double(j)/teeth-.5)/rows;
             }
             place(p);
-            decay=std::exp(-1/(rate*(.00063+.003*scatter)));
+            double decayTime=model>=videoCount && !metal ?
+                             .00027+.002*scatter : .00063+.003*scatter;
+            decay=std::exp(-1/(rate*decayTime));
+            double unload=model>=videoCount?.014+.011*scatter:.006+.011*scatter;
+            loss=1-std::exp(-1/(rate*unload));
         }
         if(surface && (entering || contactPatch.tips!=teeth))
             orient(patch[Lateral]*.01,patch[Lean]*.01);
@@ -126,8 +157,9 @@ public:
             tune(m.shell,hz*shift,bw*(f.shape==Shape::Spring?.27:.78));
             tune(m.contact,hz*(.75+.25*shift),bw*1.22);
             double x=hz/13000.;
-            m.body=f.weights[j]*(1.14-.36*x);
-            m.rasp=f.weights[j]*(.88+.25*x);
+            double w=model<videoCount?f.weights[j]:1;
+            m.body=w*(1.14-.36*x);
+            m.rasp=w*(.88+.25*x);
         }
     }
     void orient(double y,double roll) {
@@ -148,20 +180,17 @@ public:
     void start(execution::Recipe recipe,double v,double maxSeconds=5) {
         motion=recipe;motion.set(execution::Duration,std::min(recipe[execution::Duration],maxSeconds*1000));
         hand=false;active=true;elapsed=0;place(motion.position(0));
-        metal=profiles[model].shape==Shape::Steel;
         // Normal momentum and sustained contact load are independent. Material
         // changes contact compliance, never a named technique's loudness.
-        strength=level=v;
+        strength=v;level=loadContact(v);
         edge=motion[execution::Impact]*.01;
-        loss=1-std::exp(-1/(rate*(.006+.011*scatter)));
         lifting=false;release=1;
         liftStep=1/(rate*std::max(.001,motion[execution::UnloadTime]*.001));
         gap=0;
     }
     void touch(double pos,double velocity) {
-        hand=true; active=false; strength=level=velocity;
+        hand=true; active=false; strength=velocity;level=loadContact(velocity);
         edge=0; lifting=false; release=1;
-        metal=profiles[model].shape==Shape::Steel;
         place(destination=pos);
     }
     // A simultaneous on/off pair from the editor is a one-shot trigger.
@@ -205,23 +234,45 @@ public:
             double excitation=amount*energy*acceleration;
             double intensity=hits/(teeth*rows/25.);
             double brush=scatter;
-            drive=energy*edge+excitation*std::sqrt(intensity)*(.98-.70*brush);
+            // A yielding tip stores part of the initial impact. It keeps
+            // exciting the shell briefly as its bristles or stick unload.
+            double impact=energy*edge;
+            if(model>=videoCount && edge>0) {
+                double stored=metal?.83:.72;
+                flex+=sqr(impact)*stored;
+                impact*=std::sqrt(1-stored);
+            }
+            drive=impact+excitation*std::sqrt(intensity)*(.98-.70*brush);
             // Sliding friction remains between impacts. A crossing also
             // throws a short, exponentially decaying shower of microcontacts.
             double contact=sqr(excitation)*intensity*(.74+.35*brush);
             double delayed=metal && !hand ? .28*contact : 0;
-            friction+=sqr(energy*edge)*.32+contact-delayed;
+            friction+=sqr(impact)*.32+contact-delayed;
             flex+=delayed;
             gap=sqr(excitation)*sqr((teeth==1?(profiles[model].shape==Shape::Resin?.44:.34):.12)+1.06*brush)*(65/rate);
+            if(model>=videoCount && !metal)gap*=.10+scatter;
             if(surface) gap*=contactPatch.coverage;
-            if(metal && edge>0) flex+=sqr(energy*edge)*2.4;
+            if(metal && edge>0) flex+=sqr(impact)*2.4;
             edge=0;
             if(amount>0 || drive>0) tail=int(rate*.12);
         } else gap=0;
         if(tail<=0) return;
         --tail;
         double damp=grip;
-        double scrape=std::sqrt(friction*(1-decay)+gap+flex*loss);
+        double loose=flex*loss;
+        if(model>=videoCount && !metal && loose>0) {
+            double caught=loose*(.992-.15*scatter);
+            slipEnergy+=caught;
+            loose-=caught;
+            if(--slipCountdown<=0) {
+                double fraction=.55*(1-scatter);
+                drive+=std::sqrt(slipEnergy*fraction);
+                friction+=slipEnergy*(1-fraction);
+                slipEnergy=0;
+                slipCountdown=std::max(1,int(rate*(.0042-.006*scatter)*(1+.32*noise.sample())));
+            }
+        }
+        double scrape=std::sqrt(friction*(1-decay)+gap+loose);
         friction*=decay;
         if(flex>1.e-18) flex*=std::max(0.,1-loss*(1+.83*damp+(lifting?4.:0.)));
         else flex=0;
@@ -235,7 +286,7 @@ public:
         for(size_t j=0;j<std::size(modes);++j) {
             auto& m=modes[j];
             double high=(centers[j]-6500)/8100.;
-            double color=m.coupling*std::clamp(1+tilt*high,.12,1.95);
+            double color=m.hardness*m.coupling*std::clamp(1+tilt*high,.12,1.95);
             double point=1+((j%3==1)?positionColor:-positionColor);
             if(surface) point*=azimuth[j%azimuth.size()];
             responseModel.rotate(m.shell.x,m.shell.v,int(j),m.shell.s);
@@ -246,7 +297,7 @@ public:
         body*=1-.79*damp;
         rasp*=1-.35*damp;
         if(tail==0) {
-            friction=flex=0;
+            friction=flex=slipEnergy=0;slipCountdown=0;
             for(auto& m:modes) m.shell.v=m.shell.x=m.contact.x=m.contact.v=0;
         }
     }

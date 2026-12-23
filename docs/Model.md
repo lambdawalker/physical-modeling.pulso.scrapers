@@ -10,7 +10,7 @@ The central gesture is a single tool moving along a ridged body. The stereo plug
 
 ## Optional Surface mode
 
-[Surface contact](Surface.md) extends the Classic pass on Cuban Gourd and Guicharo. The [contact calculation](../Source/Contact.hpp) redistributes pressure across the rake. The [scraper](../Source/Scrape.hpp) weights each crossing and applies lateral position to incoming body excitation. The new readback carries performed placement and lean. The [shared mesh](https://github.com/lambdawalker/physical-modeling.pulso.art/blob/6fe077c4964cbf11a473f9e246379f0f270fd7a7/include/pulso/art/scrapers.hpp) projects the path onto the curved instrument.
+[Surface contact](Surface.md) extends the Classic pass on Cuban Gourd, Guicharo and the five new gourd models. The [contact calculation](../Source/Contact.hpp) redistributes pressure across the rake. The [scraper](../Source/Scrape.hpp) weights each crossing and applies lateral position to incoming body excitation. The new readback carries performed placement and lean. The [shared mesh](https://github.com/lambdawalker/physical-modeling.pulso.art/blob/6fe077c4964cbf11a473f9e246379f0f270fd7a7/include/pulso/art/scrapers.hpp) projects the path onto the curved instrument.
 
 ## References and assumptions
 
@@ -18,7 +18,7 @@ The [PulpoAudio güiro](http://pulpoaudio.pulponet.de/?page_id=180) and [güira]
 
 Latin Percussion describes a natural gourd in its [Cuban Style](https://www.lpmusic.com/products/lp249-cuban-style-guiro/) and molded grooves in the [Super Guiro](https://www.lpmusic.com/products/lp243-super-guiro/). The [Pro Merengue](https://www.lpmusic.com/products/lp304-pro-merengue-guira-w-scraper/) is open stainless steel, 13 inches long by 5½ inches in diameter. These informed the materials and approximate proportions of the drawings. [Multi Guiro](https://www.lpmusic.com/products/lp452-multi-guiro/) has two different surfaces and a shaker fill. Its demonstration changes surfaces and then switches to shaking. Multi Fine uses seconds 1–12 and Multi Ribs uses seconds 15–26. The final shaking passage is excluded.
 
-The 11 performances give 12 spectral fits. The recording chain, room and playing technique influence each fit. Comparison windows come from later parts of the same recordings, so they test consistency within a performance. Absolute SPL, exact ridge counts, tine counts, dimensions and contact forces cannot be determined from these clips alone. Counts, track length, pressure, roughness and damping are effective model choices. The color patterns and geometry are original illustrations. Related jawbones and vibraslaps use a different excitation mechanism and are outside this family.
+The [six additional güiros](Guiros.md) use a separate set of velocity-dependent fits. The 11 video performances give the original 12 spectral fits. The recording chain, room and playing technique influence each fit. Comparison windows come from later parts of the same recordings, so they test consistency within a performance. Absolute SPL, exact ridge counts, tine counts, dimensions and contact forces cannot be determined from these clips alone. Counts, track length, pressure, roughness and damping are effective model choices. The color patterns and geometry are original illustrations. Related jawbones and vibraslaps use a different excitation mechanism and are outside this family.
 
 ## Excitation and motion
 

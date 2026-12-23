@@ -2,7 +2,7 @@
 #pragma once
 #include <pm/play/execution.hpp>
 #include <pm/dsp/performance.hpp>
-#include "Profiles.hpp"
+#include "Guiros.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -53,7 +53,17 @@ struct Spec {
     const char *name, *symbol, *unit;
     float lo, hi, initial;
 };
-constexpr float lastProfile=std::size(profiles)-1;
+// Keep the original Profile parameter's normalized range intact. The editor
+// merges its eleven intervals and the additional Guiro voice choices.
+constexpr int videoCount=std::size(videoProfiles);
+constexpr float lastProfile=videoCount-1;
+constexpr auto profiles=[] {
+    std::array<Profile,videoCount+std::size(guiros)> all{};
+    std::copy_n(videoProfiles,videoCount,all.begin());
+    std::copy_n(guiros,std::size(guiros),all.begin()+videoCount);
+    return all;
+}();
+constexpr int instrumentId(int base,int voice) {return voice?videoCount+voice-1:base;}
 constexpr Spec originalSpecs[]={
     {"Pitch","pitch","st",-7,7,0}, {"Ridges","ridges","%",50,160,100},
     {"Damping","grip","%",0,100,0}, {"Center","center","%",0,100,50},

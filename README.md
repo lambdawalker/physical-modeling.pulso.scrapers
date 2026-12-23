@@ -4,9 +4,9 @@
 
 [Open the Surco guide](https://lambdawalker.github.io/physical-modeling.pulso.scrapers/) · [All Pulso instruments](https://lambdawalker.github.io/physical-modeling.pulso/)
 
-Drag a wooden stick along a Cuban gourd, reverse direction on a metal güira or rake the springs of a reco-reco. Surco synthesizes the impacts and friction as the tool moves. Each of the 12 profiles has a fitted resonance spectrum and a matched scraper. No samples or external player are needed.
+Drag a wooden stick along a Cuban gourd, reverse direction on a metal güira or rake the springs of a reco-reco. Surco synthesizes the impacts and friction as the tool moves. Each of the 18 profiles has a fitted resonance spectrum and a matched scraper. No samples or external player are needed.
 
-[Hear the gourd](Demos/Surco.wav) · [Hear six before-and-after pairs](Demos/Articulations.wav) · [Compare all 12 profiles](Demos/Profiles.wav) · [Download the MIDI phrase](Demos/Surco.mid) · [Get a build](https://github.com/lambdawalker/physical-modeling.pulso.scrapers/actions/workflows/release.yml)
+[Hear the gourd](Demos/Surco.wav) · [Hear six before-and-after pairs](Demos/Articulations.wav) · [Hear six new güiros](Demos/Guiros.wav) · [Compare the original 12 profiles](Demos/Profiles.wav) · [Download the MIDI phrase](Demos/Surco.mid) · [Get a build](https://github.com/lambdawalker/physical-modeling.pulso.scrapers/actions/workflows/release.yml)
 
 ![Surco with Cuban Gourd and its wooden scraper](Screenshots/Surco.png)
 
@@ -85,7 +85,7 @@ Start with **Cuban** and play **Q** on beat one, **R** on beat two and **E** on 
 
 - Drag the ridges to play at your own speed. Reverse mid-stroke, or pause and let the sound die away. Tap either rim for a knock. Right-drag to orbit and use the wheel to zoom.
 - Switch off Motion for a still model. Switch off 3D for a [flat playable strip](Screenshots/Strip.png). Drag the piano horizontally to scroll. Drag knobs vertically and right-click a knob to restore its default. Click a value to type, Enter to commit or Escape to cancel. Set a ring to 0% to turn it off.
-- The six shortcuts at the top select bodies. The [instrument menu](Screenshots/Profiles.png) has all twelve. Selecting a body keeps your other settings. Matched picks a tool for the new body.
+- The six shortcuts at the top select bodies. The [instrument menu](Screenshots/Profiles.png) has all 18. Selecting a body keeps your other settings. Matched picks a tool for the new body.
 - **Space** or MIDI **35** silences both the scrape and the room. Only one tool moves at a time. A new gesture takes over, and the shell continues to vibrate between strokes.
 
 ## Play across the ridges
@@ -142,11 +142,20 @@ The [articulation comparison](docs/Articulations.md) covers the A/B clips, MIDI 
 
 ## Listen across materials
 
-To compare profiles without a DAW, run `uv run Demos/listen.py` from the repository root. Open `Downloads/Surco-Listening-Guide.html` in a browser. The 25 clips include six before-and-after pairs. Press a waveform to listen or Escape to stop.
+Click the instrument name to try **Guiro Claro**, **Liso**, **Vivo**, **Sol**, **Seda** or **Metal**. Play MIDI 36 softly and then firmly. Listen for the individual clicks of Claro’s wooden stick and the longer wash of Metal’s seven tines. The six voices share the existing keyboard layout and editable strokes.
+
+[Guiros.wav](Demos/Guiros.wav) plays the same three-second phrase through each voice with a shared gain. In a DAW, automate **Guiro voice** to select one of them. Set it to **0 · Use Profile** to hear the existing **Profile** automation again. [See the measurements and model choices](docs/Guiros.md).
+
+| Start | Guiro voice | Start | Guiro voice | Start | Guiro voice |
+|---:|---|---:|---|---:|---|
+| 0 s | 1 · Claro | 6 s | 3 · Vivo | 12 s | 5 · Seda |
+| 3 s | 2 · Liso | 9 s | 4 · Sol | 15 s | 6 · Metal |
+
+To compare profiles without a DAW, run `uv run Demos/listen.py` from the repository root. Open `Downloads/Surco-Listening-Guide.html` in a browser. The 31 clips include all 18 bodies, six before-and-after pairs and a four-bar demo. Press a waveform to listen or Escape to stop.
 
 ![Steel güira and multi-tine scraper](Screenshots/Merengue.png)
 
-[Profiles.wav](Demos/Profiles.wav) plays the same two-second phrase through each profile with room and gesture variation off. Each entry starts at the indicated second.
+[Profiles.wav](Demos/Profiles.wav) plays the same two-second phrase through the twelve original profiles with room and gesture variation off. Each entry starts at the indicated second.
 
 | Start | Profile | Start | Profile | Start | Profile |
 |---:|---|---:|---|---:|---|

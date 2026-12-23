@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT
-// Run from a disposable output directory. Write one dry mono probe per profile.
+// Run from a disposable output directory. Write one dry mono probe per video profile.
 #include "Engine.hpp"
 #include <cstdio>
 #include <vector>
 using namespace surco;
 int main() {
     constexpr int frames=72000; // Include the longest factory stroke and its tail.
-    for(int i=0;i<int(std::size(profiles));++i) {
+    for(int i=0;i<videoCount;++i) {
         Engine e;
         e.set(Model,i); e.set(Room,0);
         std::vector<float> a(frames),b(frames);

@@ -12,7 +12,7 @@
 namespace surco {
 using Buses=pm::audio::Outputs<maxSlots>;
 class Engine {
-    int shape=0;
+    int shape=0,guiro=0;
     std::array<float,total> executionData{};
     pm::play::Controls displacement;
     execution::Book book()const{return execution::book(executionData.data(),canonical.data(),patch.data());}
@@ -201,6 +201,7 @@ public:
     Engine(){studio.options.setup(pm::model::ridge,execution::modelStart);studio.options.instrumentOwned=true;}
     Patch patch=defaults;
     float get(unsigned i) const {
+        if(i==execution::guiroVoice)return float(guiro);
         if(i>=execution::first)return i<execution::end?canonical[i-execution::first]:0;
         if(i>=Executions::first)return i<total?executionData[i]:0;
         if(i==pointShape)return float(shape);
@@ -211,6 +212,7 @@ public:
         return isInput(i)?patch[i]:i==Gesture?gesture:movement;
     }
     void set(unsigned i,float value) {
+        if(i==execution::guiroVoice){guiro=int(execution::clean(i,value));return;}
         if(i>=execution::first){if(i<execution::end)canonical[i-execution::first]=execution::clean(i,value);return;}
         if(i>=Executions::first){if(i<total)executionData[i]=Executions::clean(i,value);return;}
         if(i==pointShape){shape=int(clean(i,value));return;}
@@ -260,6 +262,7 @@ public:
         if(!outputs || !outputs[0] || !outputs[1] || (multi && !buses.valid())) return;
         if(!std::isfinite(sr)||sr<8000||sr>768000) {for(auto* p:buses.buffers) std::fill_n(p,frames,0.f);return;}
         migrate();target=patch;
+        target[Model]=float(instrumentId(int(patch[Model]),guiro));
         hostBpm=std::isfinite(bpm)&&bpm>0?std::clamp(bpm,25.,320.):120;
         if(rate!=sr) {
             rate=sr; smooth=1-std::exp(-250/rate);

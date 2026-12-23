@@ -12,7 +12,7 @@ struct Profile {
     float roughness;
     std::array<float,std::size(centers)> weights;
 };
-constexpr Profile profiles[]={
+constexpr Profile videoProfiles[]={
     {"Cuban Gourd", Shape::Gourd, 22, 1, 0.16f,
      {0.00000f,0.00000f,0.00000f,0.26833f,0.23465f,0.34897f,0.43406f,0.23739f,0.38161f,0.29960f,0.19811f,0.20810f,0.21669f,0.19772f,0.24435f,0.12876f,0.10368f,0.08777f,0.05972f,0.04824f,0.04206f,0.00120f,0.00000f,0.00000f}},
     {"Guicharo", Shape::Slim, 46, 5, 0.42f,

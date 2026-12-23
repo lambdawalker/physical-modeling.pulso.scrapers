@@ -139,7 +139,7 @@ class Draw {
             char size[52];
             if(!d) {
                 auto& f=profiles[i];
-                snprintf(size,sizeof size,"%d ridges   /   %d %s",f.grooves,f.tines,f.tines==1?"tip":"tines");
+                snprintf(size,sizeof size,"%d ridges / %d %s",f.grooves,f.tines,f.tines==1?"tip":"tines");
             } else {
                 constexpr const char* labels[]={"Follows instrument","Rounded attack","Seven tines","Soft swish","Flexible tip"};
                 snprintf(size,sizeof size,"%s",labels[i]);

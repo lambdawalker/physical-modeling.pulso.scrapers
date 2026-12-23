@@ -3,7 +3,7 @@
 int browserVisiblePanel=0,browserGroove=-1;
 bool browserFocus=false;
 void browserWrite(int id,float value){
- if(id<0||id>=execution::end||!std::isfinite(value))return;
+ if(id<0||id>=execution::parameterCount||!std::isfinite(value))return;
  if(id>=total&&id<execution::first)writeStudio(id,value);else write(id,value);
 }
 void browserLayout(bool catalog) override {
@@ -26,7 +26,7 @@ void browserLayout(bool catalog) override {
   for(int f=0;f<fx::globalCount;f++)EM_ASM({Module.surcoCatalog.categories[$0]=(['Room','FX','Recording']);},p.global(f));
   for(int f=0;f<pm::model::fields;f++)if(p.options.exposes(f))EM_ASM({Module.surcoCatalog.categories[$0]=(['Model','Studio','Outputs']);},p.options.base+f);
  }
- constexpr const char* codes[]={"GOURD","GUIC","MER PRO","MER MID","MULTI F","RESIN S","RESIN T","FISH","RECO 3","RECO 4","GUAC","MULTI R"};
+ constexpr const char* codes[]={"GOURD","GUIC","MER PRO","MER MID","MULTI F","RESIN S","RESIN T","FISH","RECO 3","RECO 4","GUAC","MULTI R","CLARO","LISO","VIVO","SOL","SEDA","METAL"};
  static_assert(std::size(codes)==std::size(profiles));
  EM_ASM({Module.surcoLayout=({slot:0,count:1,max:1,slots:[{name:UTF8ToString($10),code:UTF8ToString($12)}],profile:$0,profileNote:$1,catalog:Module.surcoCatalog,studio:Module.pulsoStudio,recording:Module.pulsoRecording,key:Module.pulsoExecution,camera:{yaw:$2,pitch:$3,zoom:$4,x:$5,y:$6,focus:!!$7,vibration:!!$11,hands:false},work:{groove:$8,tempo:$9,grooves:[]}});},panel.values[Model],noteFor(std::min(panel.chosen,strokes-1)),panel.pose.yaw,panel.pose.pitch,panel.pose.zoom,panel.pose.pan.x,panel.pose.pan.y,browserFocus,browserGroove,Tempo,profiles[int(panel.values[Model])].name,panel.pose.motion,codes[int(panel.values[Model])]);
  const auto& q=panel.previewRecipe;
@@ -41,8 +41,8 @@ void browserAction(int action,float value,float other) override {
  if(pm::ui::browser::recordingAction(panel.studioPanel,panel.micStrip(),action,value,writer)){panel.dirty=true;repaint();return;}
  switch(action){
  case 0:case 1:break; // One physical scraper; Body/Scraper are recording buses.
- case 2:write(Model,value);break;
- case 3:{int old=int(std::find(std::begin(order),std::end(order),int(panel.values[Model]))-std::begin(order));write(Model,order[(old+(value<0?int(std::size(order))-1:1))%int(std::size(order))]);break;}
+ case 2:panel.selectBody(int(value),[this](int i,float v){write(i,v);});break;
+ case 3:{int old=int(std::find(std::begin(order),std::end(order),int(panel.values[Model]))-std::begin(order));panel.selectBody(order[(old+(value<0?int(std::size(order))-1:1))%int(std::size(order))],[this](int i,float v){write(i,v);});break;}
  case 4:panel.editPreview(execution::X,value);panel.editPreview(execution::Y,other);break;
  case 5:panel.editPreview(execution::Velocity,value);break;
  case 6:break; // One actual ridged surface, S1.

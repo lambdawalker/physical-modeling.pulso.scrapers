@@ -12,9 +12,12 @@ constexpr int words=Fields+nameWords,layoutWords=128+nameWords;
 constexpr int layoutStart=1+profiles*words,initialized=layoutStart+layouts*layoutWords;
 constexpr int size=initialized+1,end=first+size;
 static_assert(first==1066&&end==4564,"Published legacy and canonical host IDs must remain stable");
+// Appended independently of the saved execution bank and its file format.
+constexpr int guiroVoice=end,parameterCount=guiroVoice+1;
 inline int id(int p,int f){return first+1+p*words+f;}
 inline int layoutId(int l,int f){return first+layoutStart+l*layoutWords+f;}
 inline float clean(int i,float v){
+ if(i==guiroVoice)return std::isfinite(v)?std::clamp(std::round(v),0.f,float(std::size(guiros))):0;
  if(!std::isfinite(v)||i<first||i>=end)return 0;
  int j=i-first;
  if(j==0)return std::clamp(std::round(v),0.f,float(layouts));

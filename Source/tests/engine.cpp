@@ -60,4 +60,43 @@ void transactions(){
  auto preview=book().previews(ex::preset(Turn));assert(preview.size()==2&&preview[0].points.size()==129&&preview[1].points.size()==129);
  std::puts("Draft audition/cancel isolation, shared update, copy, duplicate rejection and layout state passed");
 }
-int main(){ownership();physical();transactions();}
+void guiroVoices(){
+ static_assert(ex::guiroVoice==4564 && lastProfile==11);
+ Engine e;
+ e.set(Model,7);
+ e.set(ex::guiroVoice,99);assert(e.get(ex::guiroVoice)==6);
+ e.set(ex::guiroVoice,NAN);assert(e.get(ex::guiroVoice)==0);
+ auto original=render(e);
+ auto hit=[&](int velocity,int block){
+  e.activate();
+  return render(e,36,velocity,24000,block);
+ };
+ Samples previous=original;
+ for(int id=1;id<=int(std::size(guiros));++id){
+  e.set(ex::guiroVoice,id);
+  assert(e.get(Model)==7 && e.get(ex::guiroVoice)==id);
+  auto soft=hit(1,113),loud=hit(127,113);
+  assert(loud==hit(127,512) && diff(loud,previous)>.01);
+  assert(energy(soft)>1e-7 && energy(soft)<energy(loud));
+  // The contact spectrum should change even after level matching.
+  double ratio=std::sqrt(energy(loud)/energy(soft));
+  for(float& sample:soft)sample*=ratio;
+  assert(diff(soft,loud)>.01);
+  e.set(Model,11);
+  assert(loud==hit(127,113));
+  e.set(Model,7);
+  previous=loud;
+  for(int stroke=0;stroke<strokes;++stroke){
+   e.activate();
+   assert(energy(render(e,first+stroke,108,4096))>1e-10);
+  }
+  for(double rate:{8000.,44100.,96000.,192000.,768000.}){
+   e.activate();
+   render(e,36,127,6000,127,-1,rate);
+  }
+ }
+ e.set(ex::guiroVoice,0);
+ assert(original==hit(108,113));
+ std::puts("Guiro velocity, all gestures, host blocks, rates and original Profile restoration passed");
+}
+int main(){ownership();physical();guiroVoices();transactions();}

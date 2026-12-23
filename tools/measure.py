@@ -104,7 +104,7 @@ struct Profile {
     float roughness;
     std::array<float,std::size(centers)> weights;
 };
-constexpr Profile profiles[]={
+constexpr Profile videoProfiles[]={
 '''+'\n'.join(rows)+'''
 };
 } // namespace surco

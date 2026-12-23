@@ -213,7 +213,7 @@ class Draw {
                     "Drag along X to scrape    ·    Move up or down for Y",13,ink,1);
     }
     void stage() {
-        g.frame({16,74,628,436},well,12);
+        g.fill({16,74,628,436},well,0);
         const auto& pose=panel.pose;
         for(int d=0;d<2;++d) {
             auto r=profileBox(d);
@@ -330,19 +330,24 @@ class Draw {
                 text(r.x+33,r.cy()+5,shortName,n==24?12:13,lit?bg:ink);
             }
         }
-        int current=panel.chosen;
-        char label[25],shortName[16];panel.keyName(noteFor(current),label);
-        std::snprintf(shortName,sizeof shortName,"%.14s",label);
-        panel.heading(g,current>=strokes?"Loop":"Key",shortName,noteFor(current),char(std::toupper(keys[current])),current,pads,"Key");
-        const auto route=panel.book().route(noteFor(current));
-        if(route.assigned()){
-            const auto recipe=panel.book().recipe(route.index);char summary[40];
-            std::snprintf(summary,sizeof summary,"Travel %.0f%%",recipe[execution::Travel]);text(110,706,summary,13,muted);
-            std::snprintf(summary,sizeof summary,"Duration %.0f ms",recipe[execution::Duration]);text(110,732,summary,13,muted);
-            if(recipe[execution::Fixed])std::snprintf(summary,sizeof summary,"Fixed velocity %.0f",recipe[execution::Velocity]);
-            else std::snprintf(summary,sizeof summary,"From MIDI");
-            text(110,758,summary,13,muted);
-        }else text(110,732,route.silent()?"Silent key":current>=strokes?"Groove key":"Unassigned key",13,muted);
+        if(panel.nativeWorkspace){
+            g.frame(pm::ui::Piano::articulation,theme::surface,10);
+            panel.ensurePreview();panel.dockPad.paint(g,panel.previewState());
+        }else{
+            int current=panel.chosen;
+            char label[25],shortName[16];panel.keyName(noteFor(current),label);
+            std::snprintf(shortName,sizeof shortName,"%.14s",label);
+            panel.heading(g,current>=strokes?"Loop":"Key",shortName,noteFor(current),char(std::toupper(keys[current])),current,pads,"Key");
+            const auto route=panel.book().route(noteFor(current));
+            if(route.assigned()){
+                const auto recipe=panel.book().recipe(route.index);char summary[40];
+                std::snprintf(summary,sizeof summary,"Travel %.0f%%",recipe[execution::Travel]);text(110,706,summary,13,muted);
+                std::snprintf(summary,sizeof summary,"Duration %.0f ms",recipe[execution::Duration]);text(110,732,summary,13,muted);
+                if(recipe[execution::Fixed])std::snprintf(summary,sizeof summary,"Fixed velocity %.0f",recipe[execution::Velocity]);
+                else std::snprintf(summary,sizeof summary,"From MIDI");
+                text(110,758,summary,13,muted);
+            }else text(110,732,route.silent()?"Silent key":current>=strokes?"Groove key":"Unassigned key",13,muted);
+        }
         panel.keyboard().paint(g,[&](int n){return panel.pianoLabel(n);},panel.book(),panel.keyEditor.note,panel.selected,false);
     }
 public:
@@ -397,4 +402,3 @@ public:
     }
 };
 } // namespace surco
-

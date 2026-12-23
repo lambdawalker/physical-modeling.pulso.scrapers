@@ -158,6 +158,7 @@ public:
     execution::Recipe previewRecipe,previewSource;
     int previewNote=-1,previewVelocity=108;
     pm::ui::SurfacePad previewPad{.box={680,316,244,180}};
+    pm::ui::SurfacePad dockPad{{22,644,248,134}};
     int chosen=Down;
     void ensurePreview(){
         int note=noteFor(std::min(chosen,strokes-1));auto route=book().route(note);
@@ -239,6 +240,7 @@ public:
     }
     bool wheel(int x,int y,double steps) {
         if(menu>=0) return true;
+        if(nativeWorkspace&&!keyEditor.open()&&dockPad.scroll(x,y,steps,previewState(),[&](auto e,double v,double o){previewEvent(e,v,o);}))return true;
         if(!keyEditor.open()&&previewPad.scroll(x,y,steps,previewState(),[&](auto e,double v,double o){previewEvent(e,v,o);})){dirty=true;return true;}
         if (pm::ui::Piano::frame.contains(x,y)) {shift=keyboard().wheel(steps);dirty=true;}
         else if (pose.threeD && viewport.contains(x,y)) {
@@ -339,6 +341,7 @@ public:
     }
     template<class Write>
     void move(int x,int y, Write write) {
+        if(dockPad.move(x,y,previewState(),[&](auto e,double v,double o){previewEvent(e,v,o);}))return;
         if(drag==-5){previewPad.move(x,y,previewState(),[&](auto e,double v,double o){previewEvent(e,v,o);});dirty=true;return;}
         if(drag==-4&&keyEditor.open()&&keyEditor.sceneEdit){
             placeDraftOnScene(x,y);dirty=true;return;
@@ -398,6 +401,7 @@ public:
             ensurePreview();
             if(previewEditBox.contains(x,y)){keyEditor.choose(previewNote,0);return -1;}
             if(previewVelocityBox.contains(x,y)){input.begin(previewTag+execution::Velocity,pm::ui::Entry::Value);return -1;}
+            if(nativeWorkspace&&dockPad.down(x,y,right,previewState(),[&](auto e,double v,double o){previewEvent(e,v,o);},pm::ui::shiftDialDrag))return -1;
             if(previewPad.down(x,y,right,previewState(),[&](auto e,double v,double o){previewEvent(e,v,o);},pm::ui::shiftDialDrag)){
                 if(previewPad.drag>=0)drag=-5;
                 return -1;
@@ -532,7 +536,7 @@ public:
     }
     int up(int x,int y) {
         editHold=-1;
-        keyEditor.drag=-1;previewPad.up();
+        keyEditor.drag=-1;previewPad.up();dockPad.up();
         int note=endPiano(x,y);
         drag=pianoNote=-1; rotating=scrolling=false; dirty=true;
         if(padRoll>=0) {note=keyOff+padRoll;padRoll=-1;return note;}
@@ -547,4 +551,3 @@ public:
     }
 };
 } // namespace surco
-

@@ -213,7 +213,7 @@ class Draw {
                     "Drag along X to scrape    ·    Move up or down for Y",13,ink,1);
     }
     void stage() {
-        g.fill({16,74,628,436},well);
+        g.fill({16,74,628,436},well,0);
         const auto& pose=panel.pose;
         for(int d=0;d<2;++d) {
             auto r=profileBox(d);

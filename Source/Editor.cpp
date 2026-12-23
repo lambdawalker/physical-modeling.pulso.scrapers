@@ -18,29 +18,19 @@
 
 START_NAMESPACE_DISTRHO
 using namespace surco;
+#include "Workspace.inc"
 class Editor final : public UI {
     Panel panel;
     Clock::time_point next{};
     int editing=-1;
     bool tracing=false;
     Canvas view() const { return {int(getWidth()),int(getHeight())}; }
-    pm::ui::NativeWorkspace native{{650,66,470,444},{16,84,628,80},{16,164,628,346},638,80,false};
+    pm::ui::NativeWorkspace native=makeWorkspace();
 #ifdef SURCO_PORTABLE_UI
     pm::ui::NativeSoftwareBrush nativeOutput;
 #endif
-    void syncNative(){
-#ifdef PULSO_BROWSER_UI
-        if(pm::ui::browser::sceneOnly){native.setView(view(),false);return;}
-#endif
-        native.setView(view(),panel.stripVisible()&&!panel.studioPanel.open);
-    }
-    void refreshNative(){
-        native.catalog.clear();
-        for(int i:assignable){if(!panel.visible(i))continue;auto k=specs[i];const int v=depthId(i);
-            native.add({i,v,controller(panel.routes,i,lastAssignable(panel.values)),v>=0?panel.depthCC(v):-1,k.name,i==Tempo?"Groove":"Body Mix",i==Tempo&&panel.get(i)<40?"Auto":"",panel.get(i),k.lo,k.hi,k.initial,v>=0?panel.get(v):0,units(i)});
-        }
-        native.filter();
-    }
+    void syncNative(){configureWorkspace(native,panel,view());}
+    void refreshNative(){populateWorkspace(native,panel);}
     void finish() {
         if (editing>=0) editParameter(editing,false);
         if(tracing) {

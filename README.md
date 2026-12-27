@@ -1,5 +1,7 @@
 # Surco · Pulso güiros and scrapers
 
+[Sound benchmark](benchmark/README.md) · [MIDI and profile mapping](benchmark/cases.json)
+
 **[▶ Play Surco in your browser](https://lambdawalker.github.io/physical-modeling.pulso.scrapers/play/)** · [Download desktop plug-ins](https://github.com/lambdawalker/physical-modeling.pulso.scrapers/releases/latest)
 
 [Open the Surco guide](https://lambdawalker.github.io/physical-modeling.pulso.scrapers/) · [All Pulso instruments](https://lambdawalker.github.io/physical-modeling.pulso/)

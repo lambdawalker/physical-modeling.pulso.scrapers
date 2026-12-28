@@ -1,15 +1,16 @@
 # Surco · reference comparison
 
-Lower distances indicate a closer match. A negative change is an improvement.
-Measured 2026-12-26T23:57:15.626015+00:00 · source `f48eb1f2fa45` · plug-in SHA-256 `4a536f5a2ab0b19cfabefdb7f78538b756891480af4e32d02aadd790ce2765bf`
+[Explore the nine-axis radar](index.html) · [Reference mapping](cases.json)
+
+Each axis measures a separate gap. The center means a match. The distance below summarizes spectrum, envelope and velocity response only. Stereo measurements are descriptive.
+
+Measured 2026-12-28T18:41:58.368552+00:00 · source `e2ecb5f4d615` · plug-in SHA-256 `4a536f5a2ab0b19cfabefdb7f78538b756891480af4e32d02aadd790ce2765bf`
 
 | Reference subset | Cases | Baseline | Current | Change | Spectrum | Envelope | Dynamics (dB) |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | provisional | 6 | 0.3986 | 0.3986 | +0.0000 | 0.3130 | 0.6737 | 0.75 |
 
 ## Strokes
-
-54 private takes at velocities 43, 85 and 113. Sorted by distance, largest first. The baseline records the factory stereo mix and the parameters in the mapping. A provisional stroke is a candidate match. Confirm its gesture before adjusting the sound.
 
 Source and VST report MIDI note numbers. Timing and brightness values show reference → VST at velocity 85. The last columns show median differences between reference takes, averaged across velocities. They give context for the mismatch.
 
@@ -24,4 +25,4 @@ Source and VST report MIDI note numbers. Timing and brightness values show refer
 
 ## Reproduce
 
-Run `Pulso/tools/benchmark/run Surco` from the workspace parent with uv and C++20 available. See `Pulso/docs/benchmark.md` in the neighboring Pulso checkout · [Mapping](cases.json) · [Baseline](baseline.json) · [Checksums](references.json)
+Run `Pulso/tools/benchmark/run Surco` from the workspace parent with uv and a C++20 compiler available. [Benchmark guide](https://github.com/lambdawalker/physical-modeling.pulso/blob/main/docs/benchmark.md) · [Mapping](cases.json) · [Baseline](baseline.json) · [Checksums](references.json)

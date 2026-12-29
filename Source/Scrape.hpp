@@ -26,7 +26,7 @@ class Scrape {
     double lateral=0;
     std::array<double,4> azimuth{1,1,1,1};
     double rate=48000, lastPitch=-100, footprint=-1, gain=0, friction=0, decay=0, scatter=0;
-    double p=.5, elapsed=0, level=0, strength=0;
+    double p=.5, elapsed=0, level=0, strength=0, loadSlope=0;
     execution::Recipe motion;
     double destination=.5, edge=0, gap=0, hold=0, smooth=0;
     // A flexible rake stores energy on first contact. Unloading the tines
@@ -131,8 +131,13 @@ public:
             place(p);
             double decayTime=model>=videoCount && !metal ?
                              .00027+.002*scatter : .00063+.003*scatter;
-            decay=std::exp(-1/(rate*decayTime));
             double unload=model>=videoCount?.014+.011*scatter:.006+.011*scatter;
+            if(model>=videoCount) {
+                const auto& rake=rakeResponses[model-videoCount];
+                decayTime*=rake.relaxation;
+                unload*=rake.flex;
+            }
+            decay=std::exp(-1/(rate*decayTime));
             loss=1-std::exp(-1/(rate*unload));
         }
         if(surface && (entering || contactPatch.tips!=teeth))
@@ -149,7 +154,8 @@ public:
         }
         if(!changed && std::abs(pitch-lastPitch)<.001) return;
         lastPitch=pitch;
-        double shift=std::exp2(pitch/12);
+        const auto* rake=model>=videoCount?&rakeResponses[model-videoCount]:nullptr;
+        double shift=std::exp2(pitch/12)*(rake?rake->tuning:1.);
         gain=std::sqrt(rate/48000.);
         for(size_t j=0;j<std::size(modes);++j) {
             auto& m=modes[j];
@@ -159,7 +165,7 @@ public:
             double x=hz/13000.;
             double w=model<videoCount?f.weights[j]:1;
             m.body=w*(1.14-.36*x);
-            m.rasp=w*(.88+.25*x);
+            m.rasp=w*(.88+.25*x)*(rake?rake->friction:1.);
         }
     }
     void orient(double y,double roll) {
@@ -182,20 +188,25 @@ public:
         // The same hand speed traverses a shorter working length on a
         // compact ridge bed. Scale loading with travel so a fast pass can
         // reach full contact. A stationary tap retains its authored timing.
-        double span=1;
+        double span=1,load=1,unload=1,entry=1;
+        loadSlope=0;
         if(model>=videoCount&&recipe[execution::Travel]!=0){
-            constexpr double length[]={1.,.48,.38,.34,.64,1.};
-            static_assert(std::size(length)==std::size(guiros));
-            span=length[model-videoCount];
+            const auto& rake=rakeResponses[model-videoCount];
+            const double speed=v-.66;
+            span=std::clamp(rake.length-rake.speed*speed,.18,2.);
+            loadSlope=std::clamp(rake.slope+rake.slopeSpeed*speed,-1.,1.);
+            entry=rake.impact*std::max(.04,1+rake.impactSpeed*speed);
+            load=rake.load;
+            unload=rake.unload;
         }
         motion.set(execution::Duration,std::min(recipe[execution::Duration]*span,maxSeconds*1000));
-        motion.set(execution::LoadTime,recipe[execution::LoadTime]*span);
-        motion.set(execution::UnloadTime,recipe[execution::UnloadTime]*span);
+        motion.set(execution::LoadTime,recipe[execution::LoadTime]*span*load);
+        motion.set(execution::UnloadTime,recipe[execution::UnloadTime]*span*unload);
         hand=false;active=true;elapsed=0;place(motion.position(0));
         // Normal momentum and sustained contact load are independent. Material
         // changes contact compliance, never a named technique's loudness.
         strength=v;level=loadContact(v);
-        edge=motion[execution::Impact]*.01;
+        edge=motion[execution::Impact]*.01*entry;
         lifting=false;release=1;
         liftStep=1/(rate*std::max(.001,motion[execution::UnloadTime]*.001));
         gap=0;
@@ -244,6 +255,12 @@ public:
             if(hand)amount*=pressure;
             double acceleration=std::clamp(std::sqrt(speed*.44),0.,1.72);
             double excitation=amount*energy*acceleration;
+            if(!hand&&loadSlope!=0){
+                // The rake can dig in or ride up. Preserve zero pressure
+                // and the player's load and lift envelopes at either end.
+                double phase=std::min(1.,elapsed/motion[execution::Duration]);
+                excitation*=1+loadSlope*(2*phase-1);
+            }
             double intensity=hits/(teeth*rows/25.);
             double brush=scatter;
             // A yielding tip stores part of the initial impact. It keeps

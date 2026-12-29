@@ -30,9 +30,9 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+deco
   await aim.getByRole('spinbutton',{name:'Strike X',exact:true}).fill('42');await aim.getByRole('spinbutton',{name:'Strike X',exact:true}).press('Tab');
   await aim.getByRole('spinbutton',{name:'Strike Y',exact:true}).fill('93');await aim.getByRole('spinbutton',{name:'Strike Y',exact:true}).press('Tab');
   await aim.getByRole('button',{name:'Rectangle variation',exact:true}).click();await aim.getByRole('button',{name:'Show actual hitting surface',exact:true}).click();assert.equal(await aim.getByRole('button',{name:'Rectangle variation',exact:true}).getAttribute('aria-pressed'),'true');assert.equal(await aim.locator('.surface-outline').getAttribute('d'),outline);
-  await aim.getByRole('button',{name:'Position variation',exact:true}).click();
+  await aim.getByRole('button',{name:'Strike variation',exact:true}).click();
   for(const [name,value]of [['X variation value','11'],['Y variation value','23'],['Area angle value','37']]){const input=aim.getByRole('spinbutton',{name,exact:true});await input.fill(value);await input.press('Enter');}
-  await aim.getByRole('button',{name:'Close position variation',exact:true}).click();
+  await aim.getByRole('button',{name:'Close strike variation',exact:true}).click();
   await page.locator('.piano-bar details summary').click();await page.locator('.piano-bar .velocity').fill('69');await page.locator('.piano-bar .velocity').press('Tab');await page.locator('.piano-bar details summary').click();
   await silence();await aim.getByRole('button',{name:'Audition',exact:true}).click();await page.waitForFunction(()=>window.peak>1e-6);assert.deepEqual(await page.evaluate(()=>window.testNode.getParameterValues(false)),baseline,'Main audition map must not write profiles or retired globals');
   const key=page.locator('.piano button[data-midi="36"]');await key.click({modifiers:['Control']});const dialog=page.getByRole('dialog',{name:'Execution profile'});await dialog.waitFor();

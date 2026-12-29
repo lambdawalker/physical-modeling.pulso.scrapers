@@ -178,7 +178,19 @@ public:
         }
     }
     void start(execution::Recipe recipe,double v,double maxSeconds=5) {
-        motion=recipe;motion.set(execution::Duration,std::min(recipe[execution::Duration],maxSeconds*1000));
+        motion=recipe;
+        // The same hand speed traverses a shorter working length on a
+        // compact ridge bed. Scale loading with travel so a fast pass can
+        // reach full contact. A stationary tap retains its authored timing.
+        double span=1;
+        if(model>=videoCount&&recipe[execution::Travel]!=0){
+            constexpr double length[]={1.,.48,.38,.34,.64,1.};
+            static_assert(std::size(length)==std::size(guiros));
+            span=length[model-videoCount];
+        }
+        motion.set(execution::Duration,std::min(recipe[execution::Duration]*span,maxSeconds*1000));
+        motion.set(execution::LoadTime,recipe[execution::LoadTime]*span);
+        motion.set(execution::UnloadTime,recipe[execution::UnloadTime]*span);
         hand=false;active=true;elapsed=0;place(motion.position(0));
         // Normal momentum and sustained contact load are independent. Material
         // changes contact compliance, never a named technique's loudness.
